@@ -99,19 +99,45 @@ exports.getUserActivity = async (req, res) => {
 
 exports.handleRestriction = async (req, res) => {
     try {
-        const { uid, is_restricted } = req.body;
+        const { uid, is_restricted, reason } = req.body;
 
-        if (uid != null && typeof (is_restricted) == 'boolean') {
-            await UserActivityModel.updateUserRestriction(uid, is_restricted);
-            return res.status(200).json({
-                message: "User restriction updated successfully"
-            });
-        }
-        else {
+        if (!uid || typeof is_restricted !== 'boolean') {
             return res.status(400).json({
-                error: "Invalid request"
+                error: 'Invalid request.'
             });
         }
+
+        if (is_restricted) {
+            if (typeof reason !== 'string' || reason.trim().length === 0) {
+                return res.status(400).json({
+                    error: 'A violation reason is required.'
+                });
+            }
+        }
+
+        if (reason.trim().length < 10) {
+            return res.status(400).json({
+                error: 'Violation reason must contain at least 10 characters.'
+            });
+        }
+
+        if (reason.trim().length > 500) {
+            return res.status(400).json({
+                error: 'Violation reason cannot exceed 500 characters.'
+            });
+        }
+
+        await UserActivityModel.updateUserRestriction(
+            uid,
+            is_restricted,
+            is_restricted ? reason.trim() : null
+        );
+
+        return res.status(200).json({
+            message: is_restricted
+                ? 'User restricted successfully.'
+                : 'User unrestricted successfully.'
+        });
 
     } catch (error) {
         console.error("Failed to update user restriction:", error);

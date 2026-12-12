@@ -32,28 +32,50 @@ exports.register = async (req, res) => {
             });
         }
 
-        // 4. Create identity within Supabase Authentication Management via service role admin
-        const { data: authUser, error: authError } = await supabase.auth.admin.createUser({
-            email: normalizedEmail,
-            password: password,
-            email_confirm: true // Automatically verify email for administrative control flow
-        });
+        // 4. Create user in Supabase Authentication
+        const { data: authData, error: authError } =
+            await supabase.auth.admin.createUser({
+                email: normalizedEmail,
+                password: password,
+                email_confirm: true
+            });
 
         if (authError) {
             return res.status(400).json({ error: authError.message });
         }
 
-        // 5. Establish structural relational data ledger profile line
-        await AuthModel.registerAdminAccount({
-            id: authUser.user.id,
-            email: normalizedEmail,
-            name: name,
-            studentId: studentId
-        });
+        if (!authData?.user) {
+            return res.status(500).json({
+                error: "Unable to create user account."
+            });
+        }
 
+        // 5. Create the corresponding admin profile
+        try {
+            await AuthModel.registerAdminAccount({
+                id: authData.user.id,
+                email: normalizedEmail,
+                name: name.trim(),
+                studentId: studentId.trim()
+            });
+
+        } catch (profileError) {
+
+            // Roll back the Auth account if profile creation fails
+            const { error: rollbackError } =
+                await supabase.auth.admin.deleteUser(authData.user.id);
+
+            if (rollbackError) {
+                console.error("Registration rollback failed:", rollbackError);
+            }
+
+            throw profileError;
+        }
+
+        // 6. Return successful registration response
         return res.status(201).json({
             message: "Registration successful! Account pending administrative authorization.",
-            uid: authUser.user.id
+            uid: authData.user.id
         });
 
     } catch (error) {

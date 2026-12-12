@@ -28,44 +28,66 @@ export default function AdminApproval() {
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
-    const handleDecision = async (id: string, name: string, decision: 'approved' | 'rejected') => {
+    const handleDecision = async (
+        id: string,
+        name: string,
+        decision: 'approved' | 'rejected'
+    ) => {
         if (processingId) return;
 
-        // Simulate server processing network latency layout
         setProcessingId(id);
         setNotification(null);
 
         try {
-            const { data, error } = await supabase
-                .from('admin_profiles')
-                .update({ status: decision })
-                .eq('id', id)
-                .eq('status', 'pending')
-                .select('id, status');
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
 
-            if (error) {
-                throw error;
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error('Please sign in again.');
             }
 
-            if (!data || data.length === 0) {
-                throw new Error(
-                    'No record was updated. Check your permissions or the request status.'
-                );
+            const response = await fetch(
+                `${import.meta.env.VITE_API_BASE_URL}/admin-approval/${id}/decision`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify({ decision })
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Unable to process request.');
             }
 
+            // The decision was saved, even if email delivery failed.
             setRequests(prev => prev.filter(req => req.id !== id));
 
             setNotification({
-                type: 'success',
-                message: `${name}'s admin registration has been ${decision}.`
+                type: result.emailSent ? 'success' : 'error',
+                message: result.emailSent
+                    ? `${name}'s request has been ${decision}. Notification email sent successfully.`
+                    : `${name}'s request has been ${decision}, but the notification email could not be sent.`
             });
+
         } catch (error) {
             console.error('Error processing admin approval:', error);
 
             setNotification({
                 type: 'error',
-                message: `Failed to ${decision === 'approved' ? 'approve' : 'reject'} ${name}. Please try again.`
+                message: error instanceof Error
+                    ? error.message
+                    : `Failed to ${decision} ${name}.`
             });
+
         } finally {
             setProcessingId(null);
         }

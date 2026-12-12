@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { PasswordInput } from '../components/PasswordInput';
 import { useNavigate } from 'react-router-dom';
 import { Mail, Lock, User, Shield, Loader2 } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
 import Button from '../components/ui/button';
 
 export function Register() {
@@ -29,26 +28,31 @@ export function Register() {
     e.preventDefault();
     setErrorMessage(null);
 
+    // 1. Validate required fields
     if (!formData.name || !formData.email || !formData.studentId || !formData.password) {
       setErrorMessage('Please fill in all required fields.');
       return;
     }
 
+    // 2. Validate UM email domain
     if (!formData.email.endsWith('@um.edu.my') && !formData.email.endsWith('@siswa.um.edu.my')) {
       setErrorMessage('Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)');
       return;
     }
 
+    // 3. Validate password structure
     if (!validatePasswordStructure(formData.password)) {
       setErrorMessage('Password must be at least 8 characters long, containing at least one uppercase letter, one lowercase letter, and one number.');
       return;
     }
 
+    // 4. Validate password confirmation
     if (formData.password !== formData.confirmPassword) {
       setErrorMessage('Passwords do not match');
       return;
     }
 
+    // 5. Validate terms and conditions
     if (!agreed) {
       setErrorMessage('Please agree to the terms and conditions');
       return;
@@ -57,46 +61,50 @@ export function Register() {
     setIsLoading(true);
 
     try {
-      const { data, error } = await supabase.auth.signUp({
-        email: formData.email,
-        password: formData.password,
-        options: {
-          data: {
-            name: formData.name,
-            studentId: formData.studentId,
-          },
+      const apiBaseUrl = (
+        import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+      ).replace(/\/$/, '');
+
+      // 6. Send registration request to Express backend
+      const response = await fetch(`${apiBaseUrl}/api/auth/register`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
         },
+        body: JSON.stringify({
+          name: formData.name.trim(),
+          email: formData.email.trim(),
+          studentId: formData.studentId.trim(),
+          password: formData.password,
+        }),
       });
 
-      if (error) {
-        throw error;
+      const result = await response.json().catch(() => ({}));
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || 'An error occurred during registration. Please try again.'
+        );
       }
 
-      const user = data.user;
-
-      if (!user) {
+      if (!result.uid) {
         throw new Error('Unable to create user account.');
       }
 
-      // const { error: profileError } = await supabase
-      //   .from('admin_profiles')
-      //   .insert({
-      //     id: user.id,
-      //     email: formData.email.toLowerCase(),
-      //     name: formData.name,
-      //     student_id: formData.studentId,
-      //   });
+      alert(
+        result.message ||
+        'Registration successful! Awaiting Super Admin verification approval.'
+      );
 
-      // if (profileError) {
-      //   throw profileError;
-      // }
-
-      alert('Registration successful! Awaiting Super Admin verification approval.');
       navigate('/login');
 
     } catch (err: any) {
-      console.error('MVC pipeline registration execution failed:', err);
-      setErrorMessage(err.message || 'An error occurred during registration. Please try again.');
+      console.error('Backend registration request failed:', err);
+
+      setErrorMessage(
+        err.message || 'Unable to connect to the server. Please try again.'
+      );
+
     } finally {
       setIsLoading(false);
     }

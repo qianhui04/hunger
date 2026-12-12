@@ -32,10 +32,13 @@ class userActivityModel {
         return data || [];
     }
 
-    static async updateUserRestriction(uid, is_restricted) {
+    static async updateUserRestriction(uid, is_restricted, reason = null) {
         const { data, error } = await supabase
             .from('users')
-            .update({ is_restricted })
+            .update({
+                is_restricted,
+                restricted_reason: is_restricted ? reason : null
+            })
             .eq('uid', uid);
 
         if (error) throw error;

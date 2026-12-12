@@ -152,12 +152,43 @@ export function UserActivity() {
   const handleRestrictUser = async (userId: string, userName: string, is_restricted: boolean) => {
     const action = is_restricted ? 'unrestrict' : 'restrict';
 
-    if (!confirm(`Are you sure you want to ${action} user "${userName}"?`)) {
+    let reason = '';
+
+    if (!is_restricted) {
+      const input = window.prompt(
+        `Enter the violation reason for restricting ${userName}:`
+      );
+
+      if (input === null) {
+        return;
+      }
+
+      reason = input.trim();
+
+      if (!reason) {
+        alert('Please provide a violation reason.');
+        return;
+      }
+
+      if (reason.length < 10) {
+        alert('Violation reason must contain at least 10 characters.');
+        return;
+      }
+
+      if (reason.length > 500) {
+        alert('Violation reason cannot exceed 500 characters.');
+        return;
+      }
+    }
+
+    if (!confirm(
+      `Are you sure you want to ${action} user "${userName}"?`
+    )) {
       return;
     }
 
     try {
-      const response = await fetch('http://localhost:5000/api/restrict-user', {
+      const response = await fetch(`${API_BASE_URL}/restrict-user`, {
         method: "PATCH",
         headers: {
           "Content-Type": 'application/json',
@@ -165,6 +196,7 @@ export function UserActivity() {
         body: JSON.stringify({
           uid: userId,
           is_restricted: !is_restricted,
+          reason: reason
         }),
       });
 

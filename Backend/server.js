@@ -17,6 +17,7 @@ const reportRouter = require('./routes/reportRoutes');
 const abuseSafetyRouter = require('./routes/abuseSafetyRoutes');
 const aiRouter = require('./routes/aiRoutes');
 const abuseAIConfigRouter = require('./routes/abuseAIConfigRoutes');
+const adminApprovalRouter = require('./routes/adminApprovalRoutes');
 
 const app = express();
 
@@ -42,6 +43,7 @@ app.use('/api', reportRouter);
 app.use('/api', abuseSafetyRouter);
 app.use('/api', aiRouter);
 app.use('/api', abuseAIConfigRouter);
+app.use('/api', adminApprovalRouter);
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => {
