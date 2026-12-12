@@ -34,9 +34,16 @@ export function Register() {
       return;
     }
 
+    const normalizedEmail = formData.email.trim().toLowerCase();
+
     // 2. Validate UM email domain
-    if (!formData.email.endsWith('@um.edu.my') && !formData.email.endsWith('@siswa.um.edu.my')) {
-      setErrorMessage('Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)');
+    if (
+      !normalizedEmail.endsWith('@um.edu.my') &&
+      !normalizedEmail.endsWith('@siswa.um.edu.my')
+    ) {
+      setErrorMessage(
+        'Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)'
+      );
       return;
     }
 
@@ -73,7 +80,7 @@ export function Register() {
         },
         body: JSON.stringify({
           name: formData.name.trim(),
-          email: formData.email.trim(),
+          email: normalizedEmail,
           studentId: formData.studentId.trim(),
           password: formData.password,
         }),

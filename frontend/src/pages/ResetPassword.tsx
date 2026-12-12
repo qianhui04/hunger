@@ -76,8 +76,12 @@ export function ResetPassword() {
             return;
         }
 
-        if (newPassword.length < 8) {
-            setErrorMsg('System Security Policy: Passwords must contain at least 8 characters.');
+        const passwordRegex = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$/;
+
+        if (!passwordRegex.test(newPassword)) {
+            setErrorMsg(
+                'Password must be at least 8 characters long, containing at least one uppercase letter, one lowercase letter, and one number.'
+            );
             return;
         }
 

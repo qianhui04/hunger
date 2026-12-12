@@ -25,63 +25,65 @@ export function Login() {
   const [modalMessage, setModalMessage] = useState('');
   const [modalError, setModalError] = useState('');
 
+
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
+
     if (isLoading) return;
 
     setErrorMessage('');
     setIsLoading(true);
 
-    const normalizedEmail = email.trim().toLocaleLowerCase();
-
-    if (!normalizedEmail.endsWith('@um.edu.my') && !normalizedEmail.endsWith('@siswa.um.edu.my')) {
-      setErrorMessage('Access Denied. You must use an official UM email address (@um.edu.my or @siswa.um.edu.my).');
-      setIsLoading(false);
-      return;
-    }
+    const normalizedEmail = email.trim().toLowerCase();
 
     try {
+      // 1. Validate required fields
+      if (!normalizedEmail || !password) {
+        setErrorMessage('Please enter your email address and password.');
+        return;
+      }
+
+      // 2. Validate UM email domain
+      if (
+        !normalizedEmail.endsWith('@um.edu.my') &&
+        !normalizedEmail.endsWith('@siswa.um.edu.my')
+      ) {
+        setErrorMessage(
+          'Access Denied. You must use an official UM email address (@um.edu.my or @siswa.um.edu.my).'
+        );
+        return;
+      }
+
+      // 3. Authenticate user through Supabase
       const { data, error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,
       });
 
-      console.log("LOGIN STEP 1", data.user, error);
-
       if (error) {
         throw error;
       }
 
-      const user = data.user;
-
-      console.log("LOGIN STEP 2", user);
-
-      if (!user) {
+      // 4. Verify authenticated user
+      if (!data.user) {
         setErrorMessage('Unable to retrieve user information.');
         return;
       }
 
+      // 5. Check user authorization and profile status
       const authorized = await refreshUser();
 
       if (authorized) {
         navigate('/dashboard', { replace: true });
       }
 
-      const getToken = async () => {
-        const { data: { session } } = await supabase.auth.getSession();
-
-        console.log('ACCESS TOKEN:', session?.access_token);
-      };
-
-      getToken();
-
-      console.log("LOGIN STEP 3");
     } catch (err: any) {
-      console.error("Login error detailed:", err);
+      console.error('Login error:', err);
 
       setErrorMessage(
         err.message || 'An unexpected error occurred during system authentication.'
       );
+
     } finally {
       setIsLoading(false);
     }

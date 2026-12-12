@@ -11,8 +11,19 @@ exports.register = async (req, res) => {
         const { name, email, studentId, password } = req.body;
 
         // 1. Structural Validation Fallback
-        if (!name || !email || !studentId || !password) {
-            return res.status(400).json({ error: "Please fill in all required fields." });
+        if (
+            typeof name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof studentId !== 'string' ||
+            typeof password !== 'string' ||
+            !name.trim() ||
+            !email.trim() ||
+            !studentId.trim() ||
+            !password
+        ) {
+            return res.status(400).json({
+                error: "Please fill in all required fields."
+            });
         }
 
         const normalizedEmail = email.toLowerCase().trim();
