@@ -1,3 +1,4 @@
+
 import { createContext, useContext, useEffect, useState } from "react";
 import { supabase } from "../lib/supabaseClient";
 
@@ -16,74 +17,88 @@ interface AuthContextType {
     refreshUser: () => Promise<boolean>;
 }
 
-const AuthContext = createContext<AuthContextType>({
-    user: null,
-    loading: true,
-    logout: async () => { },
-    refreshUser: async () => false,
-});
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
     const [user, setUser] = useState<CustomUser | null>(null);
     const [loading, setLoading] = useState(true);
 
+    // 1. Fetch administrator profile from Supabase
     const fetchUserProfile = async (authUser: any): Promise<CustomUser | null> => {
+        const { data, error } = await supabase
+            .from('admin_profiles')
+            .select('*')
+            .eq('id', authUser.id)
+            .maybeSingle();
 
-        try {
-            console.log("AUTH CONTEXT USER ID:", authUser.id);
+        // Do not treat database/network errors as missing profiles
+        if (error) {
+            throw error;
+        }
 
-            let { data, error } = await supabase
-                .from('admin_profiles')
-                .select('*')
-                .eq('id', authUser.id)
-                .maybeSingle();
-
-            if (error) throw error;
-
-            if (!data) {
-                return null;
-            }
-            console.log("AUTH CONTEXT USER:", data);
-
-            return {
-                id: data.id,
-                email: data.email,
-                name: data.name,
-                role: data.role as 'admin' | 'super_admin',
-                status: data.status as 'pending' | 'approved' | 'rejected',
-            };
-
-        } catch (err) {
-            console.error("Failed to fetch admin profile:", err);
+        if (!data) {
             return null;
         }
+
+        return {
+            id: data.id,
+            email: data.email,
+            name: data.name,
+            role: data.role as 'admin' | 'super_admin',
+            status: data.status as 'pending' | 'approved' | 'rejected',
+        };
     };
 
-    const handleProfileAuthorization = async (profile: CustomUser | null): Promise<boolean> => {
-        console.log("PROFILE:", profile);
+    // 2. Verify administrator authorization
+    const handleProfileAuthorization = async (
+        profile: CustomUser | null
+    ): Promise<boolean> => {
 
-        if (!profile) {
+        const isAuthorized =
+            profile !== null &&
+            profile.status === 'approved' &&
+            (profile.role === 'admin' || profile.role === 'super_admin');
+
+        if (!isAuthorized) {
             setUser(null);
+
+            if (profile?.status === 'pending') {
+                alert(
+                    "Access Pending: Your registration application is awaiting Super Admin verification."
+                );
+            } else if (profile?.status === 'rejected') {
+                alert(
+                    "Access Denied: Your admin application access has been rejected."
+                );
+            } else {
+                alert(
+                    "Access Denied: No authorized administrator profile was found."
+                );
+            }
+
+            // Sign out users who are not authorized
+            const { error } = await supabase.auth.signOut({
+                scope: 'local',
+            });
+
+            if (error) {
+                console.error('Failed to sign out unauthorized user:', error);
+            }
+
             return false;
         }
 
-        if (profile.status === 'approved') {
-            setUser(profile);
-            return true;
-        }
-
-        setUser(null);
-
-        if (profile.status === 'pending') {
-            alert("Access Pending: Your registration application is awaiting Super Admin verification.");
-        } else {
-            alert("Access Denied: Your admin application access has been rejected.");
-        }
-        return false;
+        setUser(profile);
+        return true;
     };
 
+    // 3. Refresh authenticated user and authorization status
     const refreshUser = async (): Promise<boolean> => {
-        const { data: { session } } = await supabase.auth.getSession();
+        const { data: { session }, error } = await supabase.auth.getSession();
+
+        if (error) {
+            throw error;
+        }
 
         if (!session?.user) {
             setUser(null);
@@ -92,77 +107,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
         const profile = await fetchUserProfile(session.user);
 
-        return await handleProfileAuthorization(profile);
+        return handleProfileAuthorization(profile);
     };
 
-    const logout = async () => {
-        try {
-            console.log("LOGOUT: before signOut");
+    // 4. Logout
+    const logout = async (): Promise<void> => {
+        const { error } = await supabase.auth.signOut({
+            scope: 'local',
+        });
 
-            const { data: before } = await supabase.auth.getSession();
-
-            console.log("SESSION BEFORE LOGOUT:", before.session);
-
-            const { error } = await supabase.auth.signOut({
-                scope: 'local',
-            });
-
-            if (error) {
-                throw error;
-            }
-
-            const { data: after } = await supabase.auth.getSession();
-
-            console.log("SESSION AFTER LOGOUT:", after.session);
-
-            setUser(null);
-
-        } catch (err) {
-            console.error("Logout failed:", err);
-            throw err;
+        if (error) {
+            console.error("Logout failed:", error);
+            throw error;
         }
+
+        setUser(null);
     };
 
+    // 5. Initialize authentication when the application loads
     useEffect(() => {
         let mounted = true;
 
-        // 1. Initial Session Check (allows persistence across page reloads)
         const initializeAuth = async () => {
             try {
-                const { data: { session } } = await supabase.auth.getSession();
+                const { data: { session }, error } = await supabase.auth.getSession();
+
+                if (error) {
+                    throw error;
+                }
 
                 if (session?.user) {
                     const profile = await fetchUserProfile(session.user);
+
                     if (mounted) {
                         await handleProfileAuthorization(profile);
                     }
+                } else {
+                    setUser(null);
                 }
 
             } catch (err) {
                 console.error("Auth initialization error:", err);
             } finally {
-                console.log("AUTH INITIALIZATION FINISHED");
-                if (mounted) setLoading(false);
+                if (mounted) {
+                    setLoading(false);
+                }
             }
         };
 
         initializeAuth();
 
-        // 2. Real-time Auth State Change Observer (fires on sign in, sign out, token refresh)
-        const { data: { subscription } } = supabase.auth.onAuthStateChange(async (event, session) => {
-            if (event === 'SIGNED_IN' && session?.user) {
-                // setTimeout(async () => {
-                //     const profile = await fetchUserProfile(session.user);
-
-                //     if (mounted) {
-                //         await handleProfileAuthorization(profile);
-                //     }
-                // }, 0);
-            } else if (event === 'SIGNED_OUT') {
-                setUser(null);
-                setLoading(false);
+        // Listen for authentication state changes
+        const { data: { subscription } } = supabase.auth.onAuthStateChange(
+            (event) => {
+                if (event === 'SIGNED_OUT') {
+                    setUser(null);
+                    setLoading(false);
+                }
             }
-        });
+        );
 
         return () => {
             mounted = false;
@@ -179,8 +182,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
 export const useAuth = () => {
     const context = useContext(AuthContext);
+
     if (!context) {
         throw new Error("useAuth must be used within AuthProvider");
     }
+
     return context;
 };

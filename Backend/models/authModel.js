@@ -6,6 +6,7 @@ class AuthModel {
      * Registers a new administrative user record inside Supabase Auth engine 
      * and triggers structural profile insertion mapping
      */
+
     static async registerAdminAccount({ id, email, name, studentId }) {
         const { data, error } = await supabase
             .from('admin_profiles')
@@ -16,9 +17,21 @@ class AuthModel {
                 student_id: studentId,
                 status: 'pending',
                 role: 'admin'
+            })
+            .select()
+            .single();
+
+        if (error) {
+            console.error("Admin Profile Insert Error:", {
+                message: error.message,
+                code: error.code,
+                details: error.details,
+                hint: error.hint
             });
 
-        if (error) throw error;
+            throw error;
+        }
+
         return data;
     }
 

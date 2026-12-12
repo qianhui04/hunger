@@ -7,16 +7,16 @@ exports.getRootStatus = (req, res) => {
 };
 
 exports.register = async (req, res) => {
+    console.log("🔥 NEW REGISTER CONTROLLER IS RUNNING");
+
     try {
         const { name, email, studentId, password } = req.body;
 
         // 1. Structural Validation Fallback
         if (
-            typeof name !== 'string' ||
             typeof email !== 'string' ||
             typeof studentId !== 'string' ||
             typeof password !== 'string' ||
-            !name.trim() ||
             !email.trim() ||
             !studentId.trim() ||
             !password
@@ -27,6 +27,12 @@ exports.register = async (req, res) => {
         }
 
         const normalizedEmail = email.toLowerCase().trim();
+
+        // Use email as the default name when name is empty
+        const normalizedName =
+            typeof name === 'string' && name.trim()
+                ? name.trim()
+                : normalizedEmail;
 
         // 2. Structural Campus Domain Isolation Check
         if (!normalizedEmail.endsWith('@um.edu.my') && !normalizedEmail.endsWith('@siswa.um.edu.my')) {
@@ -44,12 +50,19 @@ exports.register = async (req, res) => {
         }
 
         // 4. Create user in Supabase Authentication
+        console.log("STEP A: Creating Supabase Auth user...");
+
         const { data: authData, error: authError } =
             await supabase.auth.admin.createUser({
                 email: normalizedEmail,
                 password: password,
                 email_confirm: true
             });
+
+        console.log("STEP A RESULT:", {
+            userCreated: !!authData?.user,
+            error: authError
+        });
 
         if (authError) {
             return res.status(400).json({ error: authError.message });
@@ -63,14 +76,17 @@ exports.register = async (req, res) => {
 
         // 5. Create the corresponding admin profile
         try {
+            console.log("STEP B: Inserting admin_profiles record...");
+
             await AuthModel.registerAdminAccount({
                 id: authData.user.id,
                 email: normalizedEmail,
-                name: name.trim(),
+                name: normalizedName,
                 studentId: studentId.trim()
             });
-
         } catch (profileError) {
+
+            console.error("ADMIN PROFILE INSERT FAILED:", profileError);
 
             // Roll back the Auth account if profile creation fails
             const { error: rollbackError } =

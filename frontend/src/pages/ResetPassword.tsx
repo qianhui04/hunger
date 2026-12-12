@@ -6,7 +6,6 @@ import { PasswordInput } from '@/components/PasswordInput';
 
 export function ResetPassword() {
     const [searchParams] = useSearchParams();
-    const recoveryType = searchParams.get('type');
     const navigate = useNavigate();
 
     const [newPassword, setNewPassword] = useState('');
@@ -19,7 +18,6 @@ export function ResetPassword() {
     const [linkExpired, setLinkExpired] = useState(false);
 
     const [isRecoveryVerified, setIsRecoveryVerified] = useState(false);
-    const [recoveryError, setRecoveryError] = useState(false);
 
     // Validate action link token state on component creation
     useEffect(() => {

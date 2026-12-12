@@ -73,7 +73,7 @@ export function Register() {
       ).replace(/\/$/, '');
 
       // 6. Send registration request to Express backend
-      const response = await fetch(`${apiBaseUrl}/api/auth/register`, {
+      const response = await fetch(`${apiBaseUrl}/auth/register`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
