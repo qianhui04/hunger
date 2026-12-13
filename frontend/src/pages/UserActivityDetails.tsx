@@ -5,12 +5,10 @@ import {
     UserRound,
     Mail,
     GraduationCap,
-    ShieldCheck,
     PackageCheck,
     HandPlatter,
     CircleCheck,
     Clock,
-    XCircle,
     CalendarDays,
     MapPin,
 } from 'lucide-react';
