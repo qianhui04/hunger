@@ -1,4 +1,5 @@
 const AIService = require('../services/aiService');
+const AIModel = require('../models/aiModel');
 
 exports.handleNewAbuseReport = async (req, res) => {
     try {
@@ -45,6 +46,48 @@ exports.handleNewAbuseReport = async (req, res) => {
         return res.status(500).json({
             message: 'AI analysis failed.',
             error: error.message
+        });
+    }
+};
+
+
+exports.handleManualAnalysis = async (req, res) => {
+    try {
+        const { ticketId } = req.params;
+
+        if (!ticketId) {
+            return res.status(400).json({
+                success: false,
+                message: 'Ticket ID is required.'
+            });
+        }
+
+        // Verify that the Master Ticket exists
+        const ticket = await AIModel.getMasterTicketById(ticketId);
+
+        if (!ticket) {
+            return res.status(404).json({
+                success: false,
+                message: 'Master Ticket not found.'
+            });
+        }
+
+        // Run the existing AI analysis service
+        const result = await AIService.analyzeMasterTicket(ticketId);
+
+        return res.status(200).json({
+            success: true,
+            message: 'Manual AI analysis completed successfully.',
+            ticketId,
+            result
+        });
+
+    } catch (error) {
+        console.error('Manual AI Analysis Error:', error);
+
+        return res.status(500).json({
+            success: false,
+            message: error.message || 'Manual AI analysis failed.'
         });
     }
 };

@@ -34,7 +34,6 @@ interface FoodListing {
         app_role: string | null;
         sub_roles: string[] | null;
         student_id: string | null;
-        avatar_url: string | null;
         phone_number: string | null;
         created_at: string | null;
         is_restricted: boolean | null;
@@ -94,6 +93,8 @@ export function FoodListingDetails() {
             setErrorMessage(null);
 
             try {
+                const startTime = performance.now();
+
                 const response = await fetch(`${API_BASE_URL}/food-listings/${id}`);
 
                 const result = await response.json();
@@ -421,17 +422,10 @@ export function FoodListingDetails() {
                         {/* Host information */}
                         <CardContainer title="Host Information">
                             <div className="p-5 sm:p-6 flex items-start gap-3 rounded-lg bg-gray-50 p-4">
-                                {listing.users?.avatar_url ? (
-                                    <img
-                                        src={listing.users?.avatar_url}
-                                        alt={listing.users?.name}
-                                        className="h-full w-full object-cover"
-                                    />
-                                ) : (
-                                    <div className="rounded-full bg-white p-3 text-gray-500">
-                                        <UserRound size={24} />
-                                    </div>
-                                )}
+
+                                <div className="rounded-full bg-white p-3 text-gray-500">
+                                    <UserRound size={24} />
+                                </div>
 
                                 <div className="min-w-0 flex-1">
                                     <p className="font-semibold text-gray-900">Host Profile</p>

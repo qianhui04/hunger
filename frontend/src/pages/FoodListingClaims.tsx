@@ -106,11 +106,11 @@ export function FoodListingClaims() {
         return (
             <div className="p-6">
                 <button
-                    onClick={() => navigate(`/food-listings/${id}`)}
+                    onClick={() => navigate(-1)}
                     className="mb-5 inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
                 >
                     <ArrowLeft size={16} />
-                    Back to Listing Details
+                    Back
                 </button>
 
                 <div className="rounded-xl border border-red-200 bg-red-50 p-5 text-sm text-red-700">
@@ -131,11 +131,11 @@ export function FoodListingClaims() {
             <div className="mx-auto max-w-7xl">
 
                 <button
-                    onClick={() => navigate(`/food-listings/${id}`)}
+                    onClick={() => navigate(-1)}
                     className="mb-5 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-gray-900"
                 >
                     <ArrowLeft size={17} />
-                    Back to Listing Details
+                    Back
                 </button>
 
                 <div className="mb-6">

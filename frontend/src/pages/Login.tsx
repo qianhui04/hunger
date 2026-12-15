@@ -1,7 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, Eye, EyeOff, Loader2, X } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
+import { Mail, Loader2, X } from 'lucide-react';
+import {
+  supabase,
+  setRememberMePreference
+} from '../lib/supabaseClient';
 import { useAuth } from '../context/AuthContext';
 import { PasswordInput } from '@/components/PasswordInput';
 import Button from '../components/ui/button';
@@ -54,7 +57,10 @@ export function Login() {
         return;
       }
 
-      // 3. Authenticate user through Supabase
+      // 3. Set Remember Me preference before authentication
+      setRememberMePreference(rememberMe);
+
+      // 4. Authenticate user through Supabase
       const { data, error } = await supabase.auth.signInWithPassword({
         email: normalizedEmail,
         password,

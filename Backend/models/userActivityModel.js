@@ -57,7 +57,6 @@ class userActivityModel {
                 app_role,
                 sub_roles,
                 student_id,
-                avatar_url,
                 phone_number,
                 created_at,
                 is_restricted

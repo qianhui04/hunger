@@ -189,7 +189,6 @@ exports.getUserActivityDetails = async (req, res) => {
                 app_role: user.app_role,
                 sub_roles: user.sub_roles || [],
                 studentId: user.student_id,
-                avatarUrl: user.avatar_url,
                 phoneNumber: user.phone_number,
                 createdAt: user.created_at,
                 isRestricted: user.is_restricted,

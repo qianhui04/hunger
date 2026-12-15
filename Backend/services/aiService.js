@@ -8,6 +8,44 @@ const ai = new GoogleGenAI({
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 
+// Retry Gemini requests when temporary service errors occur
+const sleep = (ms) =>
+    new Promise(resolve => setTimeout(resolve, ms));
+
+const generateContentWithRetry = async (prompt, maxRetries = 3) => {
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            return await ai.models.generateContent({
+                model: MODEL,
+                contents: prompt,
+                config: {
+                    responseMimeType: 'application/json'
+                }
+            });
+
+        } catch (error) {
+            const status = Number(error.status || error.code);
+            const message = error.message || '';
+
+            const isTemporaryError =
+                [429, 500, 502, 503, 504].includes(status) ||
+                /UNAVAILABLE|RESOURCE_EXHAUSTED|INTERNAL|high demand|overloaded/i.test(message);
+
+            if (!isTemporaryError || attempt === maxRetries) {
+                throw error;
+            }
+
+            const delay = 2000 * Math.pow(2, attempt - 1);
+
+            console.warn(
+                `Gemini request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`
+            );
+
+            await sleep(delay);
+        }
+    }
+};
+
 // Analyse all reports under one Master Ticket
 class AIService {
 
@@ -150,14 +188,8 @@ DATA TO ANALYSE:
 ${JSON.stringify(analysisInput, null, 2)}
 `;
 
-            // 6. Send information to Gemini
-            const response = await ai.models.generateContent({
-                model: MODEL,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json'
-                }
-            });
+            // 6. Send information to Gemini with automatic retry
+            const response = await generateContentWithRetry(prompt);
 
             // 7. Parse Gemini response
             let result;

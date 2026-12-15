@@ -1,6 +1,9 @@
 
 import { createContext, useContext, useEffect, useState } from "react";
-import { supabase } from "../lib/supabaseClient";
+import {
+    supabase,
+    clearRememberMePreference
+} from "../lib/supabaseClient";
 
 export interface CustomUser {
     id: string;
@@ -121,6 +124,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             throw error;
         }
 
+        clearRememberMePreference();
         setUser(null);
     };
 

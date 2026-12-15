@@ -1,0 +1,229 @@
+
+interface HistoryReportPreviewProps {
+    reportType: string;
+    reportData: Record<string, any>;
+}
+
+const formatNumber = (value: any) => {
+    if (value === null || value === undefined) return '--';
+
+    return typeof value === 'number'
+        ? value.toLocaleString('en-MY')
+        : String(value);
+};
+
+const MetricCard = ({
+    label,
+    value,
+}: {
+    label: string;
+    value: any;
+}) => (
+    <div className="bg-[#F5FAF5] rounded-xl p-5 border border-[#E0EDE0]">
+        <p className="text-sm text-gray-500 mb-2">{label}</p>
+        <p className="text-2xl font-semibold text-[#2E7D32]">
+            {formatNumber(value)}
+        </p>
+    </div>
+);
+
+const Section = ({
+    title,
+    children,
+}: {
+    title: string;
+    children: React.ReactNode;
+}) => (
+    <div className="space-y-3">
+        <h3 className="font-semibold text-[#212121]">{title}</h3>
+        {children}
+    </div>
+);
+
+const EmptyState = ({ message }: { message: string }) => (
+    <p className="text-sm text-gray-500 py-4 text-center bg-gray-50 rounded-lg">
+        {message}
+    </p>
+);
+
+const HistoryReportPreview = ({
+    reportType,
+    reportData,
+}: HistoryReportPreviewProps) => {
+    if (!reportData) {
+        return <EmptyState message="No saved report data available." />;
+    }
+
+    const renderSummary = () => (
+        <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <MetricCard label="Data Coverage" value={reportData.data_coverage} />
+                <MetricCard label="Total Food Listings" value={reportData.totalFoodListings} />
+                <MetricCard label="Completed Listings" value={reportData.completedListings} />
+                <MetricCard label="Cancelled / Expired Listings" value={reportData.cancelledOrExpiredListings} />
+                <MetricCard label="Pax Distributed" value={reportData.totalPaxDistributed} />
+                <MetricCard label="Pax Remaining" value={reportData.totalPaxRemaining} />
+                <MetricCard label="Total Food Saved" value={reportData.totalFoodSaved} />
+            </div>
+        </>
+    );
+
+    const renderFoodListings = () => (
+        <>
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                <MetricCard label="Data Coverage" value={reportData.data_coverage} />
+                <MetricCard label="Total Food Saved" value={reportData.totalFoodSaved} />
+                <MetricCard label="Pax Distributed" value={reportData.totalPaxDistributed} />
+                <MetricCard label="Pax Remaining" value={reportData.totalPaxRemaining} />
+                <MetricCard label="Average Pickup Duration" value={reportData.averagePickUpDuration} />
+            </div>
+
+            <Section title="Dietary Preferences">
+                {reportData.dietary_preferences?.length > 0 ? (
+                    <div className="border border-gray-200 rounded-lg overflow-hidden">
+                        <table className="w-full text-sm">
+                            <thead className="bg-[#F5FAF5]">
+                                <tr>
+                                    <th className="text-left px-4 py-3 font-medium">Preference</th>
+                                    <th className="text-right px-4 py-3 font-medium border-l border-gray-200">Count</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {reportData.dietary_preferences.map((item: any, index: number) => (
+                                    <tr key={index} className="border-t border-gray-100">
+                                        <td className="px-4 py-3">{item.name}</td>
+                                        <td className="px-4 py-3 text-right border-l border-gray-200">{formatNumber(item.value)}</td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <EmptyState message="No dietary preference data available." />
+                )}
+            </Section>
+        </>
+    );
+
+    const renderUserActivity = () => (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            <MetricCard label="Data Coverage" value={reportData.data_coverage} />
+            <MetricCard label="Registered Users" value={reportData.totalRegisteredUsers} />
+            <MetricCard label="Active Users" value={reportData.totalActiveUsers} />
+            <MetricCard label="Providers" value={reportData.totalProviders} />
+            <MetricCard label="Successful Claims" value={reportData.totalSuccessfulClaims} />
+            <MetricCard label="Users Successfully Claimed" value={reportData.totalUsersSuccessfullyClaimed} />
+            <MetricCard label="Cancelled Claims" value={reportData.totalCancelledClaims} />
+        </div>
+    );
+
+    const renderLocationActivity = () => (
+        <>
+            <MetricCard label="Data Coverage" value={reportData.data_coverage} />
+
+            <Section title="Most Popular Pickup Locations">
+                {reportData.mostPickUpLocation?.length > 0 ? (
+                    <div className="border border-gray-200 rounded-lg overflow-hidden">
+                        <table className="w-full text-sm">
+                            <thead className="bg-[#F5FAF5]">
+                                <tr>
+                                    <th className="text-left px-4 py-3 font-medium">Pickup Location</th>
+                                    <th className="px-4 py-3 text-right border-l border-gray-200">Pax Distributed</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {reportData.mostPickUpLocation.map((item: any, index: number) => (
+                                    <tr key={index} className="border-t border-gray-100">
+                                        <td className="px-4 py-3">{item.pickup_location}</td>
+                                        <td className="px-4 py-3 text-right border-l border-gray-200">
+                                            {formatNumber(item.pax_distributed)}
+                                        </td>
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                ) : (
+                    <EmptyState message="No pickup location data available." />
+                )}
+            </Section>
+        </>
+    );
+
+    const renderWasteReduction = () => {
+        const comparison = reportData.foodOfferedVsCollected;
+
+        return (
+            <>
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+                    <MetricCard label="Data Coverage" value={reportData.data_coverage} />
+                    <MetricCard label="Pax Successfully Served" value={reportData.totalPaxSuccessfullyServed} />
+                    <MetricCard label="Estimated Food Saved (kg)" value={reportData.estimatedFoodSavedKg} />
+                    <MetricCard label="Food Collection Rate" value={`${formatNumber(reportData.foodCollectionRate)}%`} />
+                    <MetricCard label="Unclaimed Portions" value={reportData.unclaimedPortions} />
+                    <MetricCard label="Estimated Waste Reduction Impact (kg)" value={reportData.estimatedWasteReductionImpactKg} />
+                </div>
+
+                <Section title="Food Offered vs Collected">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <MetricCard label="Food Offered" value={comparison?.offered} />
+                        <MetricCard label="Food Collected" value={comparison?.collected} />
+                    </div>
+                </Section>
+
+                <Section title="Food Saved Trend">
+                    {reportData.foodSavedTrend?.length > 0 ? (
+                        <div className="border border-gray-200 rounded-lg overflow-x-auto">
+                            <table className="w-full text-sm">
+                                <thead className="bg-[#F5FAF5]">
+                                    <tr>
+                                        {Object.keys(reportData.foodSavedTrend[0]).map((key) => (
+                                            <th key={key} className="text-left px-4 py-3 font-medium border-l border-gray-200">
+                                                {key.replace(/_/g, ' ').replace(/\b\w/g, (char: string) => char.toUpperCase())}
+                                            </th>
+                                        ))}
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    {reportData.foodSavedTrend.map((item: any, index: number) => (
+                                        <tr key={index} className="border-t border-gray-100">
+                                            {Object.values(item).map((value: any, cellIndex: number) => (
+                                                <td key={cellIndex} className="px-4 py-3 text-left border-l border-gray-200">
+                                                    {formatNumber(value)}
+                                                </td>
+                                            ))}
+                                        </tr>
+                                    ))}
+                                </tbody>
+                            </table>
+                        </div>
+                    ) : (
+                        <EmptyState message="No food saved trend data available for this period." />
+                    )}
+                </Section>
+            </>
+        );
+    };
+
+    return (
+        <div className="space-y-6">
+            {reportType === 'summary' && renderSummary()}
+            {reportType === 'food-listings' && renderFoodListings()}
+            {reportType === 'user-activity' && renderUserActivity()}
+            {reportType === 'location-activity' && renderLocationActivity()}
+            {reportType === 'waste-reduction' && renderWasteReduction()}
+
+            {![
+                'summary',
+                'food-listings',
+                'user-activity',
+                'location-activity',
+                'waste-reduction',
+            ].includes(reportType) && (
+                    <EmptyState message="Unsupported report type." />
+                )}
+        </div>
+    );
+};
+
+export default HistoryReportPreview;

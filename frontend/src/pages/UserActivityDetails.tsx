@@ -142,7 +142,7 @@ export function UserActivityDetails() {
                     className="mb-4 flex items-center gap-2 text-sm text-gray-500 transition-colors hover:text-[#2E7D32]"
                 >
                     <ArrowLeft size={18} />
-                    Back to User Activity
+                    Back
                 </button>
 
                 <div>

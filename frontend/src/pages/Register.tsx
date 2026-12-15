@@ -100,7 +100,7 @@ export function Register() {
 
       alert(
         result.message ||
-        'Registration successful! Awaiting Super Admin verification approval.'
+        'Please check your UM email and click the confirmation link to verify your email address.'
       );
 
       navigate('/login');

@@ -12,16 +12,27 @@ exports.getAllListings = async (req, res) => {
 };
 
 exports.getListingById = async (req, res) => {
+    const startTime = Date.now();
+
     try {
         const { id } = req.params;
+
         const listing = await FoodListingModel.getById(id);
+
         if (!listing) {
-            return res.status(404).json({ error: "Food listing not found." });
+            return res.status(404).json({
+                error: "Food listing not found."
+            });
         }
+
         return res.status(200).json(listing);
+
     } catch (error) {
         console.error("Error fetching listing by ID:", error);
-        return res.status(500).json({ error: "Failed to retrieve food listing." });
+
+        return res.status(500).json({
+            error: "Failed to retrieve food listing."
+        });
     }
 };
 

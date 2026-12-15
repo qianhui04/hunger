@@ -114,6 +114,9 @@ export function AbuseSafety() {
     const [loading, setLoading] = useState(false);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [aiActionMessage, setAiActionMessage] = useState('');
+
     const { user } = useAuth();
 
     const processedQueue = useMemo(() => {
@@ -186,6 +189,61 @@ export function AbuseSafety() {
             setErrorMessage(error.message);
         } finally {
             setLoading(false);
+        }
+    };
+
+    const handleManualAIAnalysis = async (ticketId: string) => {
+        try {
+            setIsAnalyzing(true);
+            setAiActionMessage('');
+
+            // Get current Supabase access token
+            const { data: { session }, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError || !session?.access_token) {
+                throw new Error('Authentication session not found.');
+            }
+
+            // Trigger manual AI analysis
+            const response = await fetch(
+                `${API_BASE_URL}/tickets/${ticketId}/analyze`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${session.access_token}`,
+                        'Content-Type': 'application/json'
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.message || 'Failed to run AI analysis.'
+                );
+            }
+
+            // Refresh ticket data to display the latest AI results
+            await fetchTickets();
+
+            setAiActionMessage('AI analysis completed successfully.');
+
+        } catch (error) {
+            console.error('Manual AI Analysis Error:', error);
+
+            setAiActionMessage(
+                error instanceof Error &&
+                    error.message.includes('503')
+                    ? 'AI service is temporarily busy. Please try again shortly.'
+                    : error instanceof Error
+                        ? error.message
+                        : 'AI analysis failed. Please try again.'
+            );
+
+        } finally {
+            setIsAnalyzing(false);
         }
     };
 
@@ -1058,6 +1116,38 @@ export function AbuseSafety() {
                                             </div>
                                         </div>
                                     ))}
+                                </div>
+
+                                {/* Manual AI Analysis */}
+                                <div className="flex flex-col items-end gap-2 pt-2">
+                                    {aiActionMessage && (
+                                        <p className={`text-xs ${aiActionMessage.includes('successfully')
+                                            ? 'text-green-700'
+                                            : 'text-red-600'
+                                            }`}>
+                                            {aiActionMessage}
+                                        </p>
+                                    )}
+
+                                    <button
+                                        onClick={() => handleManualAIAnalysis(currentTicket.id)}
+                                        disabled={
+                                            isAnalyzing ||
+                                            currentTicket.ai_analysis_status === 'processing'
+                                        }
+                                        className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2E7D32] text-white text-sm font-semibold hover:bg-[#256428] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                    >
+                                        <Sparkles size={15} />
+
+                                        {isAnalyzing ||
+                                            currentTicket.ai_analysis_status === 'processing'
+                                            ? 'Analysing...'
+                                            : currentTicket.ai_analysis_status === 'completed'
+                                                ? 'Re-analyse AI'
+                                                : currentTicket.ai_analysis_status === 'failed'
+                                                    ? 'Retry AI Analysis'
+                                                    : 'Run AI Analysis'}
+                                    </button>
                                 </div>
 
                                 {/* Suggested Action */}

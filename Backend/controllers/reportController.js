@@ -2,7 +2,7 @@ const ReportModel = require('../models/reportModel');
 const FoodListingModel = require('../models/foodListingsModel');
 
 
-exports.getOverallSummary = async ({ startDate, endDate }) => {
+exports.getOverallSummary = async ({ startDate, endDate }, supabase) => {
     if (!startDate || !endDate) {
         throw new Error('startDate and endDate are required');
     }
@@ -16,15 +16,16 @@ exports.getOverallSummary = async ({ startDate, endDate }) => {
     }
 
     return await ReportModel.getOverallSummary(
+        supabase,
         startDate,
         endDate
     );
 };
 
 
-exports.getFoodListingsReport = async ({ startDate, endDate }) => {
+exports.getFoodListingsReport = async ({ startDate, endDate }, supabase) => {
     try {
-        const { food_listings } = await ReportModel.getFoodListings(startDate, endDate);
+        const { food_listings } = await ReportModel.getFoodListings(supabase, startDate, endDate);
 
         const data_coverage = food_listings.length;
 
@@ -103,9 +104,9 @@ exports.getFoodListingsReport = async ({ startDate, endDate }) => {
     }
 };
 
-exports.getUserActivityReport = async ({ startDate, endDate }) => {
+exports.getUserActivityReport = async ({ startDate, endDate }, supabase) => {
     try {
-        const user_activity = await ReportModel.getUserActivity(startDate, endDate);
+        const user_activity = await ReportModel.getUserActivity(supabase, startDate, endDate);
 
         return {
             data_coverage: user_activity.totalActiveUsers,
@@ -123,9 +124,9 @@ exports.getUserActivityReport = async ({ startDate, endDate }) => {
     }
 };
 
-exports.getLocationActivityReport = async ({ startDate, endDate }) => {
+exports.getLocationActivityReport = async ({ startDate, endDate }, supabase) => {
     try {
-        const location_activity = await ReportModel.getLocationActivity(startDate, endDate);
+        const location_activity = await ReportModel.getLocationActivity(supabase, startDate, endDate);
 
         const mostPickUpLocation = (location_activity.mostPickUpLocation || []).map(location => ({
             pickup_location: location.pickup_location,
@@ -145,7 +146,7 @@ exports.getLocationActivityReport = async ({ startDate, endDate }) => {
 };
 
 
-exports.getWasteReductionReport = async ({ startDate, endDate }) => {
+exports.getWasteReductionReport = async ({ startDate, endDate }, supabase) => {
     if (!startDate || !endDate) {
         throw new Error('startDate and endDate are required');
     }
@@ -159,6 +160,7 @@ exports.getWasteReductionReport = async ({ startDate, endDate }) => {
     }
 
     const data = await ReportModel.getWasteReduction(
+        supabase,
         startDate,
         endDate
     );

@@ -24,20 +24,20 @@ class FoodListingModel {
         const { data, error } = await supabase
             .from('food_listings')
             .select(`
-            *,
-            users (
-                uid,
-                name,
-                email,
-                app_role,
-                sub_roles,
-                student_id,
-                avatar_url,
-                phone_number,
-                created_at,
-                is_restricted
-            )
-        `)
+      *,
+      users (
+        uid,
+        name,
+        email,
+        student_id,
+        created_at,
+        phone_number,
+        lat,
+        lng,
+        is_restricted,
+        restriction_reason
+      )
+    `)
             .eq('id', id)
             .single();
 

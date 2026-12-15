@@ -1,10 +1,7 @@
-// models/reportModel.js
-const supabase = require('../config/supabase');
-
 class ReportModel {
 
 
-    static async getOverallSummary(startDate, endDate) {
+    static async getOverallSummary(supabase, startDate, endDate) {
         // 1. Convert the selected dates to Malaysia local-day boundaries.
         const start = new Date(
             `${startDate}T00:00:00+08:00`
@@ -131,7 +128,7 @@ class ReportModel {
     }
 
 
-    static async getFoodListings(startDate, endDate) {
+    static async getFoodListings(supabase, startDate, endDate) {
         const { data: food_listings, error: foodListingsError } = await supabase
             .from('food_listings')
             .select(`
@@ -154,7 +151,7 @@ class ReportModel {
         return { food_listings };
     }
 
-    static async getUserActivity(startDate, endDate) {
+    static async getUserActivity(supabase, startDate, endDate) {
 
         // total number of users
         const { count, error } = await supabase
@@ -250,7 +247,7 @@ class ReportModel {
         };
     }
 
-    static async getLocationActivity(startDate, endDate) {
+    static async getLocationActivity(supabase, startDate, endDate) {
 
         // most pickup location
         const { data: mostPickUpLocation, error: mostPickUpLocationError } = await supabase
@@ -273,7 +270,7 @@ class ReportModel {
 
     }
 
-    static async getWasteReduction(startDate, endDate) {
+    static async getWasteReduction(supabase, startDate, endDate) {
         const start = new Date(
             `${startDate}T00:00:00+08:00`
         ).toISOString();

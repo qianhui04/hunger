@@ -1,22 +1,36 @@
 // controllers/authController.js
 const AuthModel = require('../models/authModel');
 const supabase = require('../config/supabase');
+const { createClient } = require('@supabase/supabase-js');
+
+const registrationAuth = createClient(
+    process.env.SUPABASE_URL,
+    process.env.SUPABASE_ANON_KEY,
+    {
+        auth: {
+            autoRefreshToken: false,
+            persistSession: false,
+            detectSessionInUrl: false
+        }
+    }
+);
 
 exports.getRootStatus = (req, res) => {
     return res.status(200).json({ message: "FYP Dashboard Food Rescue Backend is active." });
 };
 
-exports.register = async (req, res) => {
-    console.log("🔥 NEW REGISTER CONTROLLER IS RUNNING");
 
+exports.register = async (req, res) => {
     try {
         const { name, email, studentId, password } = req.body;
 
-        // 1. Structural Validation Fallback
+        // 1. Validate required fields
         if (
+            typeof name !== 'string' ||
             typeof email !== 'string' ||
             typeof studentId !== 'string' ||
             typeof password !== 'string' ||
+            !name.trim() ||
             !email.trim() ||
             !studentId.trim() ||
             !password
@@ -28,44 +42,40 @@ exports.register = async (req, res) => {
 
         const normalizedEmail = email.toLowerCase().trim();
 
-        // Use email as the default name when name is empty
-        const normalizedName =
-            typeof name === 'string' && name.trim()
-                ? name.trim()
-                : normalizedEmail;
-
-        // 2. Structural Campus Domain Isolation Check
-        if (!normalizedEmail.endsWith('@um.edu.my') && !normalizedEmail.endsWith('@siswa.um.edu.my')) {
+        // 2. Validate UM email domain
+        if (
+            !normalizedEmail.endsWith('@um.edu.my') &&
+            !normalizedEmail.endsWith('@siswa.um.edu.my')
+        ) {
             return res.status(403).json({
-                error: "Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)"
+                error: "Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)."
             });
         }
 
-        // 3. Password Strength Server Verification
+        // 3. Validate password strength
         const passwordRegex = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$/;
+
         if (!passwordRegex.test(password)) {
             return res.status(400).json({
                 error: "Password must be at least 8 characters long, containing at least one uppercase letter, one lowercase letter, and one number."
             });
         }
 
-        // 4. Create user in Supabase Authentication
-        console.log("STEP A: Creating Supabase Auth user...");
-
+        // 4. Create Supabase Auth account and send confirmation email
         const { data: authData, error: authError } =
-            await supabase.auth.admin.createUser({
+            await registrationAuth.auth.signUp({
                 email: normalizedEmail,
                 password: password,
-                email_confirm: true
+                options: {
+                    emailRedirectTo:
+                        `${process.env.FRONTEND_URL}/login?emailVerified=true`
+                }
             });
 
-        console.log("STEP A RESULT:", {
-            userCreated: !!authData?.user,
-            error: authError
-        });
-
         if (authError) {
-            return res.status(400).json({ error: authError.message });
+            return res.status(400).json({
+                error: authError.message
+            });
         }
 
         if (!authData?.user) {
@@ -74,23 +84,23 @@ exports.register = async (req, res) => {
             });
         }
 
-        // 5. Create the corresponding admin profile
-        try {
-            console.log("STEP B: Inserting admin_profiles record...");
+        const newUserId = authData.user.id;
 
+        // 5. Create admin profile
+        try {
             await AuthModel.registerAdminAccount({
-                id: authData.user.id,
+                id: newUserId,
                 email: normalizedEmail,
-                name: normalizedName,
+                name: name.trim(),
                 studentId: studentId.trim()
             });
-        } catch (profileError) {
 
+        } catch (profileError) {
             console.error("ADMIN PROFILE INSERT FAILED:", profileError);
 
-            // Roll back the Auth account if profile creation fails
+            // Roll back Auth account if profile creation fails
             const { error: rollbackError } =
-                await supabase.auth.admin.deleteUser(authData.user.id);
+                await supabase.auth.admin.deleteUser(newUserId);
 
             if (rollbackError) {
                 console.error("Registration rollback failed:", rollbackError);
@@ -99,15 +109,18 @@ exports.register = async (req, res) => {
             throw profileError;
         }
 
-        // 6. Return successful registration response
+        // 6. Return registration response
         return res.status(201).json({
-            message: "Registration successful! Account pending administrative authorization.",
-            uid: authData.user.id
+            message: "Registration submitted successfully! Please check your UM email and click the confirmation link to verify your email address. Your account will remain pending until Super Admin approval.",
+            uid: newUserId
         });
 
     } catch (error) {
-        console.error("Exception Flow - Registration Pipeline Interrupted:", error);
-        return res.status(500).json({ error: "Database Connection / Profile Mutator Execution Failure." });
+        console.error("Registration Pipeline Error:", error);
+
+        return res.status(500).json({
+            error: "An error occurred during registration. Please try again."
+        });
     }
 };
 
