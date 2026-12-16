@@ -2,11 +2,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Register } from '../../pages/Register';
-import { supabase } from '../../lib/supabaseClient';
+import { Register } from '../../../pages/Register';
+import { supabase } from '../../../lib/supabaseClient';
 
 // Mock Supabase to prevent real account registration
-vi.mock('../../lib/supabaseClient', () => ({
+vi.mock('../../../lib/supabaseClient', () => ({
     supabase: {
         auth: {
             signUp: vi.fn(),

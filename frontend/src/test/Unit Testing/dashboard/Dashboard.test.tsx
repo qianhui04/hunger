@@ -1,4 +1,3 @@
-
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import {
     render,
@@ -7,7 +6,7 @@ import {
     cleanup,
     fireEvent,
 } from '@testing-library/react';
-import { Dashboard } from '../../pages/Dashboard';
+import { Dashboard } from '../../../pages/Dashboard';
 import { formatTime } from '@/utils/dateFormatter';
 
 vi.mock('recharts', () => ({
@@ -35,11 +34,25 @@ vi.mock('recharts', () => ({
     LabelList: () => null,
 }));
 
-const mockNavigate = vi.fn();
-
-vi.mock('react-router-dom', () => ({
-    useNavigate: () => mockNavigate,
+const { mockNavigate } = vi.hoisted(() => ({
+    mockNavigate: vi.fn(),
 }));
+
+vi.mock('react-router-dom', async (importOriginal) => {
+    const actual = await importOriginal<typeof import('react-router-dom')>();
+
+    return {
+        ...actual,
+        useNavigate: () => mockNavigate,
+        useLocation: () => ({
+            pathname: '/dashboard',
+            search: '',
+            hash: '',
+            state: null,
+            key: 'default',
+        }),
+    };
+});
 
 const mockDashboardData = {
     stats: {

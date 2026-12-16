@@ -7,7 +7,7 @@ import {
     fireEvent,
     cleanup,
 } from '@testing-library/react';
-import { AbuseSafety } from '../pages/AbuseSafety';
+import { AbuseSafety } from '../../pages/AbuseSafety';
 
 const { mockUser, mockNavigate } = vi.hoisted(() => ({
     mockUser: {

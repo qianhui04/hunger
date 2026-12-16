@@ -196,7 +196,7 @@ export function UserActivity() {
         body: JSON.stringify({
           uid: userId,
           is_restricted: !is_restricted,
-          reason: reason
+          ...(is_restricted ? {} : { reason })
         }),
       });
 
@@ -391,7 +391,10 @@ export function UserActivity() {
                   {/* <td className="py-4 px-6 text-sm text-[#2E7D32] font-semibold">{user.points}</td> */}
                   <td className="py-4 px-6">
                     <button
-                      onClick={() => handleRestrictUser(user.id, user.name, user.is_restricted)}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleRestrictUser(user.id, user.name, user.is_restricted);
+                      }}
                       className={`px-4 py-2 text-sm rounded-lg transition-colors flex items-center gap-2 ${user.is_restricted
                         ? 'text-[#2E7D32] hover:bg-[#E8F5E9]'
                         : 'text-[#D32F2F] hover:bg-[#FFEBEE]'

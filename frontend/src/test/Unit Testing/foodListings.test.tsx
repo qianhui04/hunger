@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
-import { FoodListings } from '../pages/FoodListings';
+import { FoodListings } from '../../pages/FoodListings';
 
 // Mock navigation
 const mockNavigate = vi.fn();
@@ -45,7 +45,7 @@ const mockListings = [
     food_type: 'Snacks',
     pax_total: 30,
     pax_remaining: 0,
-    status: 'inappropriate',
+    status: 'suspended',
     pickup_location: 'Sports Centre',
     created_at: '2026-11-13T10:00:00Z',
     pickup_end: '2099-12-31T23:59:59Z',
@@ -277,7 +277,7 @@ describe('Food Listings Unit Testing', () => {
     it.each([
       ['available', 2],
       ['not_available', 2],
-      ['inappropriate', 1],
+      ['suspended', 1],
       ['all', 5],
     ])(
       'should display the correct records for status "%s"',
@@ -312,7 +312,7 @@ describe('Food Listings Unit Testing', () => {
       expect(statusFilter.options[0].text).toBe('All Status (5)');
       expect(statusFilter.options[1].text).toBe('Available (2)');
       expect(statusFilter.options[2].text).toBe('Unavailable (2)');
-      expect(statusFilter.options[3].text).toBe('Inappropriate (1)');
+      expect(statusFilter.options[3].text).toBe('Suspended (1)');
     });
   });
 

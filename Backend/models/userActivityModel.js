@@ -37,7 +37,7 @@ class userActivityModel {
             .from('users')
             .update({
                 is_restricted,
-                restricted_reason: is_restricted ? reason : null
+                restriction_reason: is_restricted ? reason : null
             })
             .eq('uid', uid);
 

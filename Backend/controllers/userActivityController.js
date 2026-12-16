@@ -97,6 +97,7 @@ exports.getUserActivity = async (req, res) => {
     }
 };
 
+
 exports.handleRestriction = async (req, res) => {
     try {
         const { uid, is_restricted, reason } = req.body;
@@ -107,31 +108,42 @@ exports.handleRestriction = async (req, res) => {
             });
         }
 
+        // Validate the reason ONLY when restricting a user.
         if (is_restricted) {
             if (typeof reason !== 'string' || reason.trim().length === 0) {
                 return res.status(400).json({
                     error: 'A violation reason is required.'
                 });
             }
-        }
 
-        if (reason.trim().length < 10) {
-            return res.status(400).json({
-                error: 'Violation reason must contain at least 10 characters.'
-            });
-        }
+            const trimmedReason = reason.trim();
 
-        if (reason.trim().length > 500) {
-            return res.status(400).json({
-                error: 'Violation reason cannot exceed 500 characters.'
-            });
-        }
+            if (trimmedReason.length < 10) {
+                return res.status(400).json({
+                    error: 'Violation reason must contain at least 10 characters.'
+                });
+            }
 
-        await UserActivityModel.updateUserRestriction(
-            uid,
-            is_restricted,
-            is_restricted ? reason.trim() : null
-        );
+            if (trimmedReason.length > 500) {
+                return res.status(400).json({
+                    error: 'Violation reason cannot exceed 500 characters.'
+                });
+            }
+
+            await UserActivityModel.updateUserRestriction(
+                uid,
+                true,
+                trimmedReason
+            );
+        } else {
+            // No reason is required when unrestricting.
+            // The model will clear restriction_reason by setting it to null.
+            await UserActivityModel.updateUserRestriction(
+                uid,
+                false,
+                null
+            );
+        }
 
         return res.status(200).json({
             message: is_restricted
@@ -146,6 +158,7 @@ exports.handleRestriction = async (req, res) => {
         });
     }
 };
+
 
 exports.getUserActivityDetails = async (req, res) => {
     try {

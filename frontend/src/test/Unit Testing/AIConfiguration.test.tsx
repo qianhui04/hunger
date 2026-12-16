@@ -7,7 +7,7 @@ import {
     fireEvent,
     cleanup,
 } from '@testing-library/react';
-import { AIConfiguration } from '../pages/AIConfiguration';
+import { AIConfiguration } from '../../pages/AIConfiguration';
 
 const { mockUser, mockGetSession } = vi.hoisted(() => ({
     mockUser: {
@@ -23,11 +23,11 @@ const { mockUser, mockGetSession } = vi.hoisted(() => ({
     })),
 }));
 
-vi.mock('../context/AuthContext', () => ({
+vi.mock('../../context/AuthContext', () => ({
     useAuth: () => ({ user: mockUser }),
 }));
 
-vi.mock('../lib/supabaseClient', () => ({
+vi.mock('../../lib/supabaseClient', () => ({
     supabase: {
         auth: {
             getSession: mockGetSession,

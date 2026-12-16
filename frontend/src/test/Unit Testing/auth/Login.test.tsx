@@ -2,9 +2,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Login } from '../../pages/Login';
-import { supabase } from '../../lib/supabaseClient';
-import { useAuth } from '../../context/AuthContext';
+import { Login } from '../../../pages/Login';
+import { supabase } from '../../../lib/supabaseClient';
+import { useAuth } from '../../../context/AuthContext';
 
 // Mock navigation
 const { mockNavigate, mockRefreshUser } = vi.hoisted(() => ({
@@ -17,7 +17,7 @@ vi.mock('react-router-dom', () => ({
 }));
 
 // Mock AuthContext
-vi.mock('../../context/AuthContext', () => ({
+vi.mock('../../../context/AuthContext', () => ({
     useAuth: () => ({
         refreshUser: mockRefreshUser,
     }),

@@ -1,7 +1,7 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, cleanup } from '@testing-library/react';
-import { LocationActivity } from '../pages/LocationActivity';
+import { LocationActivity } from '../../pages/LocationActivity';
 
 // Mock Leaflet map methods
 const { mockMap } = vi.hoisted(() => ({

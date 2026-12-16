@@ -2,7 +2,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, cleanup, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Layout } from '../../components/Layout';
+import { Layout } from '../../../components/Layout';
 
 // Mock functions
 const { mockNavigate, mockLogout } = vi.hoisted(() => ({
@@ -19,7 +19,7 @@ vi.mock('react-router-dom', () => ({
 }));
 
 // Mock AuthContext
-vi.mock('../../context/AuthContext', () => ({
+vi.mock('../../../context/AuthContext', () => ({
     useAuth: () => ({
         user: {
             id: 'test-admin-id',

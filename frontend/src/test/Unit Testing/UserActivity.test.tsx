@@ -3,8 +3,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, within, cleanup } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Routes, Route } from 'react-router-dom';
-import { UserActivity } from '../pages/UserActivity';
-import { UserActivityDetails } from '../pages/UserActivityDetails';
+import { UserActivity } from '../../pages/UserActivity';
+import { UserActivityDetails } from '../../pages/UserActivityDetails';
 
 // Mock Supabase Realtime
 vi.mock('../lib/supabaseClient', () => {
