@@ -1,8 +1,18 @@
-import React, { useState, useEffect, useMemo } from 'react';
-import { MapPin, Users, Calendar, Search, AlertTriangle, CheckCircle, BarChart3, Layers, Loader2, BookmarkCheck } from 'lucide-react';
-import { MapContainer, TileLayer, Marker, CircleMarker, useMap, Tooltip } from 'react-leaflet';
+import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
+import {
+  MapPin, Users, Calendar, Search, AlertTriangle, CheckCircle,
+  BarChart3, Layers, Loader2, BookmarkCheck, X, RotateCcw
+} from 'lucide-react';
+import MarkerClusterGroup from 'react-leaflet-cluster';
+import 'react-leaflet-cluster/dist/assets/MarkerCluster.css';
+import 'react-leaflet-cluster/dist/assets/MarkerCluster.Default.css';
+import {
+  MapContainer, TileLayer, Marker, useMap
+} from 'react-leaflet';
+
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
+
 import markerIcon from "leaflet/dist/images/marker-icon.png";
 import markerIcon2x from "leaflet/dist/images/marker-icon-2x.png";
 import markerShadow from "leaflet/dist/images/marker-shadow.png";
@@ -39,12 +49,127 @@ interface MetricSet {
   // topHub: string;
 }
 
+interface LocationGroup {
+  key: string;
+  lat: number;
+  lng: number;
+  listings: LocationItem[];
+}
+
+const getCoordinateKey = (lat: number, lng: number) =>
+  `${lat},${lng}`;
+
+const createLocationIcon = (
+  color: string,
+  count: number,
+  selected: boolean
+) => {
+  const isGroup = count > 1;
+
+  return L.divIcon({
+    className: 'custom-location-marker',
+    html: `
+      <div class="location-marker-pin ${selected ? 'selected-marker' : ''}"
+           style="--marker-color: ${color}">
+        ${isGroup
+        ? `<span class="location-marker-count">${count}</span>`
+        : '<span class="location-marker-dot"></span>'
+      }
+      </div>
+    `,
+    iconSize: isGroup ? [38, 38] : [30, 30],
+    iconAnchor: isGroup ? [19, 19] : [15, 15],
+  });
+};
+
 function MapResizeTrigger() {
   const map = useMap();
   useEffect(() => {
     const timer = setTimeout(() => { map.invalidateSize(); }, 200);
     return () => clearTimeout(timer);
   }, [map]);
+  return null;
+}
+
+function MapViewportController({
+  focusLocation,
+  resetKey,
+  locations,
+  fallbackCenter,
+}: {
+  focusLocation: LocationItem | null;
+  resetKey: number;
+  locations: LocationItem[];
+  fallbackCenter: [number, number];
+}) {
+  const map = useMap();
+  const hasInitialFit = useRef(false);
+  const locationsRef = useRef(locations);
+
+  // Keep the latest locations available for Reset Map.
+  useEffect(() => {
+    locationsRef.current = locations;
+  }, [locations]);
+
+  // Fit the map only once when locations first load.
+  useEffect(() => {
+    if (locations.length === 0 || hasInitialFit.current) return;
+
+    const bounds = L.latLngBounds(
+      locations.map(
+        loc => [loc.lat!, loc.lng!] as [number, number]
+      )
+    );
+
+    map.fitBounds(bounds, {
+      padding: [40, 40],
+      maxZoom: 15,
+    });
+
+    hasInitialFit.current = true;
+  }, [locations, map]);
+
+  // Focus the selected location without being overridden by Reset Map.
+  useEffect(() => {
+    if (!focusLocation) return;
+
+    map.flyTo(
+      [focusLocation.lat!, focusLocation.lng!],
+      18,
+      {
+        animate: true,
+        duration: 1,
+      }
+    );
+  }, [focusLocation?.lat, focusLocation?.lng, map]);
+
+  // Only run this when Reset Map is clicked.
+  useEffect(() => {
+    if (resetKey === 0) return;
+
+    const currentLocations = locationsRef.current;
+
+    if (currentLocations.length === 0) {
+      map.flyTo(fallbackCenter, 14, {
+        animate: true,
+        duration: 1,
+      });
+      return;
+    }
+
+    const bounds = L.latLngBounds(
+      currentLocations.map(
+        loc => [loc.lat!, loc.lng!] as [number, number]
+      )
+    );
+
+    map.flyToBounds(bounds, {
+      padding: [40, 40],
+      maxZoom: 15,
+      duration: 1,
+    });
+  }, [resetKey, map, fallbackCenter]);
+
   return null;
 }
 
@@ -86,6 +211,32 @@ export function AutoFitBounds({
   return null;
 }
 
+function MapInteractionScroll({
+  onInteract,
+}: {
+  onInteract: () => void;
+}) {
+  const map = useMap();
+
+  useEffect(() => {
+    const handleInteraction = () => {
+      onInteract();
+    };
+
+    map.on('click', handleInteraction);
+    map.on('dragstart', handleInteraction);
+    map.on('zoomstart', handleInteraction);
+
+    return () => {
+      map.off('click', handleInteraction);
+      map.off('dragstart', handleInteraction);
+      map.off('zoomstart', handleInteraction);
+    };
+  }, [map, onInteract]);
+
+  return null;
+}
+
 export function LocationActivity() {
   const [locationData, setLocationData] = useState<LocationItem[]>([]);
   const [metrics, setMetrics] = useState<MetricSet>({
@@ -98,6 +249,18 @@ export function LocationActivity() {
   const [isLoadingData, setIsLoadingData] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [viewFilter, setViewFilter] = useState<'all' | 'high' | 'low'>('all');
+  const [selectedLocationKey, setSelectedLocationKey] = useState<string | null>(null);
+  const [selectedViaTable, setSelectedViaTable] = useState(false);
+  const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
+  const liveDistributionRef = useRef<HTMLDivElement>(null);
+  const [resetMapKey, setResetMapKey] = useState(0);
+
+  const scrollToLiveDistribution = useCallback(() => {
+    liveDistributionRef.current?.scrollIntoView({
+      behavior: 'smooth',
+      block: 'start',
+    });
+  }, []);
 
   const defaultMapCenter: [number, number] = [3.1254, 101.6542]; // Centered around UM Campus region base
 
@@ -117,14 +280,6 @@ export function LocationActivity() {
           avgFulfillmentRate: Number(payload.metrics?.avgFulfillmentRate) || 0,
           avgReservationRate: Number(payload.metrics?.avgReservationRate) || 0,
         });
-
-        // const queryParams = new URLSearchParams({
-        //   search: searchTerm,
-        //   filter: viewFilter
-        // }).toString();
-
-        // const response = await fetch(`http://localhost:5000/api/locations/analytics?${queryParams}`);
-        // if (!response.ok) throw new Error("API Channel error connection exception");
       } catch (err) {
         console.error("Error connecting with backend runtime cluster engine:", err);
         setLocationData([]);
@@ -168,6 +323,126 @@ export function LocationActivity() {
       Number.isFinite(loc.lng)
   );
 
+  const locationGroups = useMemo(() => {
+    const groups = new Map<string, LocationGroup>();
+
+    mapLocations.forEach((listing) => {
+      const key = getCoordinateKey(listing.lat!, listing.lng!);
+
+      if (!groups.has(key)) {
+        groups.set(key, {
+          key,
+          lat: listing.lat!,
+          lng: listing.lng!,
+          listings: [],
+        });
+      }
+
+      groups.get(key)!.listings.push(listing);
+    });
+
+    return Array.from(groups.values());
+  }, [mapLocations]);
+
+  const selectedGroup =
+    locationGroups.find(
+      group => group.key === selectedLocationKey
+    ) ?? null;
+
+  const selectedListing =
+    selectedGroup?.listings.find(
+      listing => listing.id === selectedListingId
+    ) ?? null;
+
+  useEffect(() => {
+    if (!selectedListing) {
+      setSelectedLocationKey(null);
+      setSelectedListingId(null);
+      setSelectedViaTable(false);
+    }
+  }, [selectedListing]);
+
+  const visibleMapLocations = useMemo(() => {
+    // Only hide the other listings when a table row is selected.
+    if (selectedViaTable && selectedListing) {
+      return [selectedListing];
+    }
+
+    // Marker selection keeps the other markers visible.
+    return mapLocations;
+  }, [selectedViaTable, selectedListing, mapLocations]);
+
+  const visibleLocationGroups = useMemo(() => {
+    const groups = new Map<string, LocationGroup>();
+
+    visibleMapLocations.forEach((listing) => {
+      const key = getCoordinateKey(listing.lat!, listing.lng!);
+
+      if (!groups.has(key)) {
+        groups.set(key, {
+          key,
+          lat: listing.lat!,
+          lng: listing.lng!,
+          listings: [],
+        });
+      }
+
+      groups.get(key)!.listings.push(listing);
+    });
+
+    return Array.from(groups.values());
+  }, [visibleMapLocations]);
+
+  const mapFocusLocation = selectedGroup
+    ? selectedListing ?? selectedGroup.listings[0]
+    : null;
+
+  const handleMarkerSelect = (group: LocationGroup) => {
+    setSelectedViaTable(false);
+    setSelectedLocationKey(group.key);
+
+    setSelectedListingId(
+      group.listings.length === 1
+        ? group.listings[0].id
+        : null
+    );
+  };
+
+  const handleTableRowSelect = (listing: LocationItem) => {
+    if (
+      listing.lat === null ||
+      listing.lng === null ||
+      !Number.isFinite(listing.lat) ||
+      !Number.isFinite(listing.lng)
+    ) {
+      return;
+    }
+
+    setSelectedViaTable(true);
+
+    setSelectedLocationKey(
+      getCoordinateKey(listing.lat, listing.lng)
+    );
+
+    setSelectedListingId(listing.id);
+  };
+
+  const handleClearSelection = () => {
+    setSelectedViaTable(false);
+    setSelectedLocationKey(null);
+    setSelectedListingId(null);
+    setResetMapKey(previous => previous + 1);
+  };
+
+  const handleResetMap = () => {
+    setSearchTerm('');
+    setViewFilter('all');
+    setSelectedViaTable(false);
+    setSelectedLocationKey(null);
+    setSelectedListingId(null);
+    setResetMapKey(previous => previous + 1);
+  };
+
   const getMarkerColor = (fulfillmentRate: number) => {
     if (fulfillmentRate >= 70) return '#16A34A'; // High
     if (fulfillmentRate >= 40) return '#EAB308'; // Medium
@@ -201,7 +476,63 @@ export function LocationActivity() {
 
   return (
     <div className="space-y-6 max-w-full overflow-x-hidden p-1">
-      <style>{`.leaflet-container { width: 100%; height: 100%; border-radius: 0.75rem; z-index: 1; }`}</style>
+      <style>
+        {`
+          .leaflet-container {
+            width: 100%;
+            height: 100%;
+            border-radius: 0.75rem;
+            z-index: 1;
+          }
+
+          .custom-location-marker {
+            background: transparent;
+            border: none;
+          }
+
+          .location-marker-pin {
+            width: 30px;
+            height: 30px;
+            border: 3px solid white;
+            border-radius: 50%;
+            background: var(--marker-color);
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+          }
+
+          .location-marker-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: white;
+          }
+
+          .location-marker-count {
+            color: white;
+            font-size: 12px;
+            font-weight: 700;
+          }
+
+          .selected-marker {
+            animation: marker-bounce 0.65s infinite alternate ease-in-out;
+            outline: 3px solid rgba(46, 125, 50, 0.35);
+            outline-offset: 3px;
+            z-index: 1000;
+          }
+
+          @keyframes marker-bounce {
+            from {
+              transform: translateY(0);
+            }
+            to {
+              transform: translateY(-12px);
+            }
+          }
+        `}
+      </style>
 
       <div>
         <h1 className="text-2xl font-semibold text-[#212121]">Location Activity Monitor</h1>
@@ -264,55 +595,215 @@ export function LocationActivity() {
         </div>
 
         {/* Map Workspace Section */}
-        <div className="p-4 sm:p-6 border-b border-gray-100 flex flex-col">
-          <div className="mb-4 flex items-center justify-between">
+        <div
+          ref={liveDistributionRef}
+          className="p-4 sm:p-6 border-b border-gray-100 flex flex-col scroll-mt-6"
+        >          <div className="mb-4 flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-semibold text-[#212121]">Live Distribution Map</h2>
-              <p className="text-xs text-[#9E9E9E] mt-0.5">Live overview of active donation spots across the campus</p>
+              <h2 className="text-lg font-semibold text-[#212121]">
+                Live Distribution Map
+              </h2>
+              <p className="text-xs text-[#9E9E9E] mt-0.5">
+                Live overview of active donation spots across the campus
+              </p>
             </div>
-            <span className="p-2 bg-[#F5FAF5] rounded-lg text-[#2E7D32]"><Layers size={18} /></span>
+
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={handleResetMap}
+                className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-medium text-gray-600 transition hover:bg-gray-50 hover:text-green-700"
+              >
+                <RotateCcw size={14} />
+                Reset Map
+              </button>
+
+              <span className="p-2 bg-[#F5FAF5] rounded-lg text-[#2E7D32]">
+                <Layers size={18} />
+              </span>
+            </div>
           </div>
 
           <div className="h-[400px] w-full rounded-xl overflow-hidden border border-gray-100 relative shadow-inner">
-            <MapContainer center={fallbackMapFocus} zoom={14} minZoom={3} maxZoom={18} scrollWheelZoom={true} style={{ height: '100%', width: '100%' }}>
-              <TileLayer attribution='&copy; OpenStreetMap contributors' url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+            <MapContainer
+              center={fallbackMapFocus}
+              zoom={14}
+              minZoom={3}
+              maxZoom={18}
+              scrollWheelZoom={true}
+              style={{ height: '100%', width: '100%' }}
+            >
+              <TileLayer
+                attribution='&copy; OpenStreetMap contributors'
+                url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
+              />
+
               <MapResizeTrigger />
-              <AutoFitBounds locations={filteredLocations} fallbackCenter={defaultMapCenter} />
 
-              {mapLocations.map((loc) => {
-                if (loc.lat === null || loc.lng === null) return null;
+              <MapInteractionScroll
+                onInteract={scrollToLiveDistribution}
+              />
 
-                const LeafletTooltip = Tooltip as any;
-                const markerColor = getMarkerColor(loc.fulfillment_rate);
+              <MarkerClusterGroup
+                chunkedLoading
+                showCoverageOnHover={false}
+                zoomToBoundsOnClick
+                spiderfyOnMaxZoom
+                maxClusterRadius={50}
+              ></MarkerClusterGroup>
 
-                return (
-                  <React.Fragment key={loc.id}>
-                    <CircleMarker
-                      center={[loc.lat, loc.lng]}
-                      pathOptions={{ color: markerColor, fillColor: markerColor, fillOpacity: 0.15, weight: 1 }}
-                      radius={Math.min(35, Math.max(15, loc.pax_total / 2))}
+              <MarkerClusterGroup
+                chunkedLoading
+                showCoverageOnHover={false}
+                zoomToBoundsOnClick
+                spiderfyOnMaxZoom
+                maxClusterRadius={50}
+              >
+                {visibleLocationGroups.map((group) => {
+                  const averageFulfillment =
+                    group.listings.reduce(
+                      (total, listing) => total + listing.fulfillment_rate,
+                      0
+                    ) / group.listings.length;
+
+                  const markerColor = getMarkerColor(averageFulfillment);
+
+                  const isSelected =
+                    group.key === selectedLocationKey;
+
+                  return (
+                    <Marker
+                      key={group.key}
+                      position={[group.lat, group.lng]}
+                      icon={createLocationIcon(
+                        markerColor,
+                        group.listings.length,
+                        isSelected
+                      )}
+                      eventHandlers={{
+                        click: () => handleMarkerSelect(group),
+                      }}
                     />
-                    <Marker position={[loc.lat, loc.lng]}>
-                      <LeafletTooltip sticky={true} direction="top" className="!p-0 !border-none !bg-transparent !shadow-none">
-                        <div className="bg-white rounded-xl shadow-xl border border-gray-100 p-4 min-w-[240px] font-sans pointer-events-none">
-                          <div className="flex items-center gap-1.5 border-b border-gray-50 pb-2 mb-2">
-                            <div className="w-2 h-2 rounded-full" style={{ backgroundColor: markerColor }} />
-                            <p className="font-bold text-gray-900 text-sm tracking-tight truncate max-w-[180px]">{loc.event_name}</p>
+                  );
+                })}
+              </MarkerClusterGroup>
+
+              <MapViewportController
+                focusLocation={mapFocusLocation}
+                resetKey={resetMapKey}
+                locations={mapLocations}
+                fallbackCenter={fallbackMapFocus}
+              />
+            </MapContainer>
+            <div className="absolute left-3 top-3 z-[1000] w-[320px] max-w-[calc(100%-24px)] rounded-xl border border-gray-200 bg-white p-4 shadow-lg">
+              <div className="mb-3 flex items-center justify-between">
+                <h3 className="font-semibold text-gray-800">
+                  Location Details
+                </h3>
+
+                {selectedGroup && (
+                  <button
+                    type="button"
+                    onClick={handleClearSelection}
+                    className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                    title="Close location details"
+                  >
+                    <X size={18} />
+                  </button>
+                )}
+              </div>
+
+              {!selectedGroup ? (
+                <div className="py-5 text-center">
+                  <MapPin className="mx-auto mb-2 text-gray-400" size={25} />
+                  <p className="text-sm text-gray-500">
+                    Select a location marker to view listing details.
+                  </p>
+                </div>
+              ) : (
+                <div className="max-h-[300px] space-y-3 overflow-y-auto">
+                  <div className="text-xs text-gray-500">
+                    {selectedGroup.listings.length} listing(s) at this location
+                  </div>
+
+                  {selectedGroup.listings.map((listing) => {
+                    const isActive =
+                      selectedListingId === listing.id;
+
+                    return (
+                      <div
+                        key={listing.id}
+                        onClick={() => {
+                          setSelectedListingId(listing.id);
+                        }}
+                        className={`cursor-pointer rounded-lg border p-3 transition ${isActive
+                          ? 'border-green-600 bg-green-50'
+                          : 'border-gray-200 hover:border-green-300'
+                          }`}
+                      >
+                        <div className="mb-2 flex items-start justify-between gap-2">
+                          <h4 className="text-sm font-semibold text-gray-800">
+                            {listing.event_name}
+                          </h4>
+
+                          <span className="shrink-0 rounded-full bg-gray-100 px-2 py-1 text-xs text-gray-600">
+                            {listing.status}
+                          </span>
+                        </div>
+
+                        <p className="mb-3 text-xs text-gray-500">
+                          {listing.location}
+                        </p>
+
+                        <div className="grid grid-cols-2 gap-2 text-xs">
+                          <div>
+                            <p className="text-gray-500">Total Pax</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.pax_total}
+                            </p>
                           </div>
-                          <div className="space-y-1.5 text-xs text-gray-600">
-                            <p><span className="text-gray-400 font-medium">Location:</span> <span className="font-semibold text-gray-700">{loc.location}</span></p>
-                            <p><span className="text-gray-400 font-medium">Coordinates:</span> <span className="font-semibold text-gray-700">{loc.lat?.toFixed(4)}, {loc.lng?.toFixed(4)}</span></p>
-                            <p><span className="text-gray-400 font-medium">Inventory Status:</span> <span className="font-semibold text-gray-800">{loc.pax_remaining} / {loc.pax_total} Packs Left</span></p>
-                            <p><span className="text-blue-400 font-medium">Reservation Rate:</span> <span className="font-bold text-blue-700">{loc.reservation_rate}% ({loc.pax_reserved} Claimed)</span></p>
-                            <p><span className="text-green-400 font-medium">Fulfillment Rate:</span> <span className="font-bold text-green-700">{loc.fulfillment_rate}% ({loc.pax_collected} Checked In)</span></p>
+
+                          <div>
+                            <p className="text-gray-500">Remaining Pax</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.pax_remaining}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-gray-500">Reserved Pax</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.pax_reserved}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-gray-500">Collected Pax</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.pax_collected}
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-gray-500">Reservation Rate</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.reservation_rate}%
+                            </p>
+                          </div>
+
+                          <div>
+                            <p className="text-gray-500">Fulfilment Rate</p>
+                            <p className="font-semibold text-gray-800">
+                              {listing.fulfillment_rate}%
+                            </p>
                           </div>
                         </div>
-                      </LeafletTooltip>
-                    </Marker>
-                  </React.Fragment>
-                );
-              })}
-            </MapContainer>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
           </div>
         </div>
 
@@ -331,103 +822,124 @@ export function LocationActivity() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredLocations.length > 0 ? (
-                filteredLocations.map((loc) => (
-                  <tr key={loc.id} className="hover:bg-[#F9FBF9] transition-colors duration-150">
-                    {/* Event Information */}
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col items-start gap-2">
-                        <span className="text-sm font-semibold text-gray-800 leading-5">
-                          {loc.event_name}
-                        </span>
+                filteredLocations.map((loc) => {
+                  const isSelected = selectedListingId === loc.id;
 
-                        <span
-                          className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${loc.status === 'available'
-                            ? 'bg-green-50 text-green-700'
-                            : loc.status === 'not_available'
-                              ? 'bg-gray-100 text-gray-600'
+                  const hasCoordinates =
+                    loc.lat !== null &&
+                    loc.lng !== null &&
+                    Number.isFinite(loc.lat) &&
+                    Number.isFinite(loc.lng);
+
+                  return (
+                    <tr
+                      key={loc.id}
+                      onClick={() => handleTableRowSelect(loc)}
+                      className={`
+                        transition-colors duration-150
+                        ${hasCoordinates ? 'cursor-pointer' : 'cursor-not-allowed'}
+                        ${isSelected
+                          ? 'bg-green-50 ring-1 ring-inset ring-green-200'
+                          : 'hover:bg-[#F9FBF9]'
+                        }
+                      `}
+                    >
+                      {/* Event Information */}
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col items-start gap-2">
+                          <span className="text-sm font-semibold text-gray-800 leading-5">
+                            {loc.event_name}
+                          </span>
+
+                          <span
+                            className={`inline-flex items-center rounded-full px-2.5 py-1 text-[11px] font-semibold ${loc.status === 'available'
+                              ? 'bg-green-50 text-green-700'
+                              : loc.status === 'not_available'
+                                ? 'bg-gray-100 text-gray-600'
+                                : loc.status === 'suspended'
+                                  ? 'bg-red-50 text-red-700'
+                                  : 'bg-gray-100 text-gray-600'
+                              }`}
+                          >
+                            {loc.status === 'not_available'
+                              ? 'Not Available'
                               : loc.status === 'suspended'
-                                ? 'bg-red-50 text-red-700'
-                                : 'bg-gray-100 text-gray-600'
-                            }`}
-                        >
-                          {loc.status === 'not_available'
-                            ? 'Not Available'
-                            : loc.status === 'suspended'
-                              ? 'Suspended'
-                              : loc.status === 'available'
-                                ? 'Available'
-                                : loc.status}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Distribution Location */}
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-2">
-                        <span className="text-sm font-medium text-gray-700 leading-5">
-                          {loc.location}
-                        </span>
-
-                        <span className="text-xs text-gray-400 font-medium tabular-nums">
-                          {loc.lat != null && loc.lng != null
-                            ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`
-                            : 'Coordinates unavailable'}
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Total Pax */}
-                    <td className="px-6 py-4">
-                      <span className="text-sm font-semibold text-gray-800 tabular-nums">
-                        {loc.pax_total} Pax
-                      </span>
-                    </td>
-
-
-                    {/* Remaining Pax */}
-                    <td className="px-6 py-4">
-                      <span className="text-sm font-semibold text-gray-800 tabular-nums">
-                        {loc.pax_remaining} Pax
-                      </span>
-                    </td>
-
-                    {/* Reservation Rate */}
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1">
-                        <span className="text-sm font-semibold text-blue-700 tabular-nums">
-                          {loc.pax_reserved} Claims
-                        </span>
-                        <span className="text-xs text-blue-400 font-medium tabular-nums">
-                          {loc.reservation_rate}% reserved
-                        </span>
-                      </div>
-                    </td>
-
-                    {/* Fulfillment Rate */}
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-2 min-w-[140px]">
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-sm font-semibold text-green-700 tabular-nums">
-                            {loc.pax_collected} Checked In
-                          </span>
-                          <span className="text-xs font-semibold text-green-500 tabular-nums">
-                            {loc.fulfillment_rate}%
+                                ? 'Suspended'
+                                : loc.status === 'available'
+                                  ? 'Available'
+                                  : loc.status}
                           </span>
                         </div>
+                      </td>
 
-                        <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
-                          <div
-                            className="h-full rounded-full transition-all duration-500"
-                            style={{
-                              width: `${Math.min(Math.max(loc.fulfillment_rate, 0), 100)}%`,
-                              backgroundColor: getMarkerColor(loc.fulfillment_rate),
-                            }}
-                          />
+                      {/* Distribution Location */}
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col gap-2">
+                          <span className="text-sm font-medium text-gray-700 leading-5">
+                            {loc.location}
+                          </span>
+
+                          <span className="text-xs text-gray-400 font-medium tabular-nums">
+                            {loc.lat != null && loc.lng != null
+                              ? `${loc.lat.toFixed(4)}, ${loc.lng.toFixed(4)}`
+                              : 'Coordinates unavailable'}
+                          </span>
                         </div>
-                      </div>
-                    </td>
-                  </tr>
-                ))
+                      </td>
+
+                      {/* Total Pax */}
+                      <td className="px-6 py-4">
+                        <span className="text-sm font-semibold text-gray-800 tabular-nums">
+                          {loc.pax_total} Pax
+                        </span>
+                      </td>
+
+
+                      {/* Remaining Pax */}
+                      <td className="px-6 py-4">
+                        <span className="text-sm font-semibold text-gray-800 tabular-nums">
+                          {loc.pax_remaining} Pax
+                        </span>
+                      </td>
+
+                      {/* Reservation Rate */}
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col gap-1">
+                          <span className="text-sm font-semibold text-blue-700 tabular-nums">
+                            {loc.pax_reserved} Claims
+                          </span>
+                          <span className="text-xs text-blue-400 font-medium tabular-nums">
+                            {loc.reservation_rate}% reserved
+                          </span>
+                        </div>
+                      </td>
+
+                      {/* Fulfillment Rate */}
+                      <td className="px-6 py-4">
+                        <div className="flex flex-col gap-2 min-w-[140px]">
+                          <div className="flex items-center justify-between gap-2">
+                            <span className="text-sm font-semibold text-green-700 tabular-nums">
+                              {loc.pax_collected} Checked In
+                            </span>
+                            <span className="text-xs font-semibold text-green-500 tabular-nums">
+                              {loc.fulfillment_rate}%
+                            </span>
+                          </div>
+
+                          <div className="w-full h-1.5 bg-gray-100 rounded-full overflow-hidden">
+                            <div
+                              className="h-full rounded-full transition-all duration-500"
+                              style={{
+                                width: `${Math.min(Math.max(loc.fulfillment_rate, 0), 100)}%`,
+                                backgroundColor: getMarkerColor(loc.fulfillment_rate),
+                              }}
+                            />
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
               ) : (
                 <tr>
                   <td colSpan={6} className="py-12 text-center text-[#9E9E9E] text-sm font-medium">
