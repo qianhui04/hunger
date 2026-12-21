@@ -25,6 +25,11 @@ L.Icon.Default.mergeOptions({
   shadowUrl: markerShadow,
 });
 
+type LocationMarkerOptions = L.MarkerOptions & {
+  fulfillmentTotal?: number;
+  fulfillmentCount?: number;
+};
+
 interface LocationItem {
   id: string;
   event_name: string;
@@ -253,6 +258,7 @@ export function LocationActivity() {
   const [selectedViaTable, setSelectedViaTable] = useState(false);
   const [selectedListingId, setSelectedListingId] = useState<string | null>(null);
   const liveDistributionRef = useRef<HTMLDivElement>(null);
+  const selectedListingRef = useRef<HTMLDivElement>(null);
   const [resetMapKey, setResetMapKey] = useState(0);
 
   const scrollToLiveDistribution = useCallback(() => {
@@ -362,6 +368,18 @@ export function LocationActivity() {
     }
   }, [selectedListing]);
 
+  useEffect(() => {
+    if (selectedViaTable && selectedListingId) {
+      // Wait for the selected listing to render before scrolling.
+      requestAnimationFrame(() => {
+        selectedListingRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      });
+    }
+  }, [selectedViaTable, selectedListingId, selectedGroup]);
+
   const visibleMapLocations = useMemo(() => {
     // Only hide the other listings when a table row is selected.
     if (selectedViaTable && selectedListing) {
@@ -418,6 +436,16 @@ export function LocationActivity() {
       return;
     }
 
+    // If the same row is clicked again, clear the selection.
+    if (selectedViaTable && selectedListingId === listing.id) {
+      setSelectedViaTable(false);
+      setSelectedLocationKey(null);
+      setSelectedListingId(null);
+      setResetMapKey(previous => previous + 1);
+      return;
+    }
+
+    // Otherwise, select the clicked listing.
     setSelectedViaTable(true);
 
     setSelectedLocationKey(
@@ -488,6 +516,30 @@ export function LocationActivity() {
           .custom-location-marker {
             background: transparent;
             border: none;
+          }
+          
+          .marker-cluster-fulfillment-green {
+            background-color: rgba(22, 163, 74, 0.35);
+          }
+
+          .marker-cluster-fulfillment-green div {
+            background-color: rgba(22, 163, 74, 0.75);
+          }
+
+          .marker-cluster-fulfillment-yellow {
+            background-color: rgba(234, 179, 8, 0.35);
+          }
+
+          .marker-cluster-fulfillment-yellow div {
+            background-color: rgba(234, 179, 8, 0.75);
+          }
+
+          .marker-cluster-fulfillment-red {
+            background-color: rgba(220, 38, 38, 0.35);
+          }
+
+          .marker-cluster-fulfillment-red div {
+            background-color: rgba(220, 38, 38, 0.75);
           }
 
           .location-marker-pin {
@@ -601,10 +653,10 @@ export function LocationActivity() {
         >          <div className="mb-4 flex items-center justify-between">
             <div>
               <h2 className="text-lg font-semibold text-[#212121]">
-                Live Distribution Map
+                Food Distribution Map
               </h2>
               <p className="text-xs text-[#9E9E9E] mt-0.5">
-                Live overview of active donation spots across the campus
+                Overview of active sharing and claiming spots across the campus
               </p>
             </div>
 
@@ -650,23 +702,88 @@ export function LocationActivity() {
                 zoomToBoundsOnClick
                 spiderfyOnMaxZoom
                 maxClusterRadius={50}
-              ></MarkerClusterGroup>
+                iconCreateFunction={(cluster: any) => {
+                  const childMarkers = cluster.getAllChildMarkers() as L.Marker[];
+                  console.log(
+                    'CLUSTER CHILD MARKERS:',
+                    childMarkers.map((marker) => {
+                      const options = marker.options as LocationMarkerOptions;
 
-              <MarkerClusterGroup
-                chunkedLoading
-                showCoverageOnHover={false}
-                zoomToBoundsOnClick
-                spiderfyOnMaxZoom
-                maxClusterRadius={50}
+                      return {
+                        fulfillmentTotal: options.fulfillmentTotal,
+                        fulfillmentCount: options.fulfillmentCount,
+                      };
+                    })
+                  );
+
+                  // Calculate average fulfilment across all underlying listings.
+                  const totals = childMarkers.reduce(
+                    (acc, marker) => {
+                      const options = marker.options as LocationMarkerOptions;
+
+                      return {
+                        fulfillmentTotal:
+                          acc.fulfillmentTotal + (options.fulfillmentTotal ?? 0),
+                        fulfillmentCount:
+                          acc.fulfillmentCount + (options.fulfillmentCount ?? 0),
+                      };
+                    },
+                    {
+                      fulfillmentTotal: 0,
+                      fulfillmentCount: 0,
+                    }
+                  );
+
+                  const averageFulfillment =
+                    totals.fulfillmentCount > 0
+                      ? totals.fulfillmentTotal / totals.fulfillmentCount
+                      : 0;
+
+                  console.log('CLUSTER TOTALS:', totals);
+                  console.log('CLUSTER AVERAGE:', averageFulfillment);
+
+                  // Determine cluster colour.
+                  const clusterClass =
+                    averageFulfillment >= 70
+                      ? 'marker-cluster-fulfillment-green'
+                      : averageFulfillment >= 40
+                        ? 'marker-cluster-fulfillment-yellow'
+                        : 'marker-cluster-fulfillment-red';
+
+                  return L.divIcon({
+                    html: `<div><span>${cluster.getChildCount()}</span></div>`,
+                    className: `marker-cluster ${clusterClass}`,
+                    iconSize: new L.Point(40, 40),
+                  });
+                }}
               >
                 {visibleLocationGroups.map((group) => {
+                  // Calculate the total fulfilment rate for this location.
+                  const fulfillmentTotal = group.listings.reduce(
+                    (total, listing) => total + listing.fulfillment_rate,
+                    0
+                  );
+
+                  const fulfillmentCount = group.listings.length;
+
                   const averageFulfillment =
-                    group.listings.reduce(
-                      (total, listing) => total + listing.fulfillment_rate,
-                      0
-                    ) / group.listings.length;
+                    fulfillmentCount > 0
+                      ? fulfillmentTotal / fulfillmentCount
+                      : 0;
 
                   const markerColor = getMarkerColor(averageFulfillment);
+
+                  console.log('LOCATION GROUP:', {
+                    listings: group.listings.map((listing) => ({
+                      event: listing.event_name,
+                      fulfillmentRate: listing.fulfillment_rate,
+                      type: typeof listing.fulfillment_rate,
+                    })),
+                    fulfillmentTotal,
+                    fulfillmentCount,
+                    averageFulfillment,
+                    markerColor,
+                  });
 
                   const isSelected =
                     group.key === selectedLocationKey;
@@ -680,6 +797,16 @@ export function LocationActivity() {
                         group.listings.length,
                         isSelected
                       )}
+                      ref={(marker) => {
+                        if (marker) {
+                          const options =
+                            marker.options as LocationMarkerOptions;
+
+                          // Store the underlying listing totals for cluster calculations.
+                          options.fulfillmentTotal = fulfillmentTotal;
+                          options.fulfillmentCount = fulfillmentCount;
+                        }
+                      }}
                       eventHandlers={{
                         click: () => handleMarkerSelect(group),
                       }}
@@ -733,8 +860,14 @@ export function LocationActivity() {
                     return (
                       <div
                         key={listing.id}
+                        ref={
+                          selectedListingId === listing.id
+                            ? selectedListingRef
+                            : null
+                        }
                         onClick={() => {
                           setSelectedListingId(listing.id);
+                          setSelectedViaTable(false);
                         }}
                         className={`cursor-pointer rounded-lg border p-3 transition ${isActive
                           ? 'border-green-600 bg-green-50'
