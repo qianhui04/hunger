@@ -1,14 +1,13 @@
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     CheckCircle,
-    XCircle,
     UserCheck,
     Search,
     Mail,
     Calendar,
-    Loader2,
     AlertCircle,
-    ThumbsUp
+    ThumbsUp,
+    X
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -25,6 +24,9 @@ export default function AdminApproval() {
     // State initialization utilizing our hardcoded array
     const [requests, setRequests] = useState<AdminRequest[]>([]);
     const [processingId, setProcessingId] = useState<string | null>(null);
+    const [processingDecision, setProcessingDecision] = useState<
+        'approved' | 'rejected' | null
+    >(null);
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
 
@@ -36,6 +38,7 @@ export default function AdminApproval() {
         if (processingId) return;
 
         setProcessingId(id);
+        setProcessingDecision(decision);
         setNotification(null);
 
         try {
@@ -47,7 +50,7 @@ export default function AdminApproval() {
             const accessToken = sessionData.session?.access_token;
 
             if (!accessToken) {
-                throw new Error('Please sign in again.');
+                throw new Error('Your session has expired. Please sign in again.');
             }
 
             const response = await fetch(
@@ -65,7 +68,7 @@ export default function AdminApproval() {
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || 'Unable to process request.');
+                throw new Error(result.error || 'Unable to process request. Please try again.');
             }
 
             // The decision was saved, even if email delivery failed.
@@ -90,6 +93,7 @@ export default function AdminApproval() {
 
         } finally {
             setProcessingId(null);
+            setProcessingDecision(null);
         }
     };
 
@@ -128,22 +132,39 @@ export default function AdminApproval() {
             <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-100 pb-6 gap-4">
                 <div>
                     <div className="flex items-center gap-1.5 text-xs font-semibold tracking-wider text-[#2E7D32] bg-[#E8F5E9] px-2.5 py-1 rounded-md w-fit mb-2 border border-[#C8E6C9]">
-                        <UserCheck size={14} /> SECURITY CLEARANCE WORKSPACE
+                        <UserCheck size={14} /> ADMIN APPLICATIONS
                     </div>
                     <h1 className="text-2xl font-bold text-gray-900">Admin Registration Requests</h1>
-                    <p className="text-sm text-gray-500 mt-0.5">Evaluate, verify, and approve operational clearance profiles for Zero Hunger UM</p>
+                    <p className="text-sm text-gray-500 mt-0.5">
+                        Review applications and approve or reject requests to become an administrator.
+                    </p>
                 </div>
 
                 {/* Search Layout Controller Element */}
                 <div className="relative w-full md:w-80">
-                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" size={18} />
+                    <Search
+                        className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400"
+                        size={18}
+                    />
+
                     <input
                         type="text"
-                        placeholder="Search applicants by name/email..."
+                        placeholder="Search applicants by name/email"
                         value={searchTerm}
                         onChange={(e) => setSearchTerm(e.target.value)}
-                        className="w-full pl-10 pr-4 py-2 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all shadow-sm"
+                        className="w-full pl-10 pr-10 py-2 text-sm border border-gray-200 rounded-xl bg-white focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all shadow-sm"
                     />
+
+                    {searchTerm && (
+                        <button
+                            type="button"
+                            onClick={() => setSearchTerm('')}
+                            aria-label="Clear search"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-700 transition-colors"
+                        >
+                            <X size={16} />
+                        </button>
+                    )}
                 </div>
             </div>
 
@@ -201,25 +222,24 @@ export default function AdminApproval() {
                                 <div className="flex items-center gap-2">
                                     {/* Reject Request Action Button Element */}
                                     <button
-                                        disabled={processingId !== null}
                                         onClick={() => handleDecision(req.id, req.name, 'rejected')}
+                                        disabled={processingId === req.id}
                                         className="flex items-center gap-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 px-3.5 py-2 rounded-xl transition-all cursor-pointer border border-rose-100 active:scale-95"
                                     >
-                                        <XCircle size={15} /> Reject
+                                        {processingId === req.id && processingDecision === 'rejected'
+                                            ? 'Rejecting...'
+                                            : 'Reject'}
                                     </button>
 
                                     {/* Approve Request Action Button Element */}
                                     <button
-                                        disabled={processingId !== null}
                                         onClick={() => handleDecision(req.id, req.name, 'approved')}
+                                        disabled={processingId === req.id}
                                         className="flex items-center gap-1.5 text-xs font-bold text-white bg-[#2E7D32] hover:bg-[#1B5E20] disabled:bg-gray-400 px-4 py-2 rounded-xl transition-all shadow-sm shadow-emerald-700/10 cursor-pointer active:scale-95"
                                     >
-                                        {processingId === req.id ? (
-                                            <Loader2 className="animate-spin" size={15} />
-                                        ) : (
-                                            <CheckCircle size={15} />
-                                        )}
-                                        Approve
+                                        {processingId === req.id && processingDecision === 'approved'
+                                            ? 'Approving...'
+                                            : 'Approve'}
                                     </button>
                                 </div>
                             </div>
@@ -227,8 +247,9 @@ export default function AdminApproval() {
                         </div>
                     ))}
                 </div>
-            )}
+            )
+            }
 
-        </div>
+        </div >
     );
 }
