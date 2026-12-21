@@ -28,6 +28,12 @@ export function Login() {
   const [modalMessage, setModalMessage] = useState('');
   const [modalError, setModalError] = useState('');
 
+  const [submitted, setSubmitted] = useState(false);
+
+  const [fieldErrors, setFieldErrors] = useState({
+    email: '',
+    password: '',
+  });
 
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -41,8 +47,25 @@ export function Login() {
 
     try {
       // 1. Validate required fields
-      if (!normalizedEmail || !password) {
-        setErrorMessage('Please enter your email address and password.');
+      setSubmitted(true);
+
+      const errors = {
+        email: !normalizedEmail
+          ? 'UM Email Address is required.'
+          : !normalizedEmail.endsWith('@um.edu.my') &&
+            !normalizedEmail.endsWith('@siswa.um.edu.my')
+            ? 'Please use an official UM email address.'
+            : '',
+
+        password: !password
+          ? 'Password is required.'
+          : '',
+      };
+
+      setFieldErrors(errors);
+
+      if (Object.values(errors).some(error => error !== '')) {
+        setIsLoading(false);
         return;
       }
 
@@ -169,33 +192,59 @@ export function Login() {
             </div>
           )}
 
-          <form onSubmit={handleLogin} className="space-y-5">
+          <form
+            onSubmit={handleLogin}
+            noValidate
+            className="space-y-5"
+          >
+            <p className="text-xs text-gray-500">
+              <span className="text-red-500">*</span> Indicates a required field.
+            </p>
             {/* Email Field */}
             <div>
-              <label className="block text-sm font-medium text-[#212121] mb-2">UM Email Address</label>
+              <label className="block text-sm font-medium text-[#212121] mb-2">UM Email Address <span className="text-red-500">*</span></label>
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" size={20} />
                 <input
                   type="email"
                   value={email}
                   disabled={isLoading}
-                  onChange={(e) => setEmail(e.target.value)}
+                  onChange={(e) => {
+                    setEmail(e.target.value);
+
+                    if (e.target.value.trim()) {
+                      setFieldErrors(prev => ({ ...prev, email: '' }));
+                    }
+                  }}
                   placeholder="admin@um.edu.my"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] transition-all"
+                  className={`w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] transition-all ${fieldErrors.email ? 'border-red-500' : ''
+                    }`}
                 />
               </div>
+              {fieldErrors.email && (
+                <p className="mt-1 text-xs text-red-600">
+                  {fieldErrors.email}
+                </p>
+              )}
             </div>
 
             {/* Password Field */}
             <PasswordInput
               label="Password"
               value={password}
-              onChange={setPassword}
+              onChange={(value) => {
+                setPassword(value);
+
+                if (value.trim()) {
+                  setFieldErrors(prev => ({ ...prev, password: '' }));
+                }
+              }}
               visible={showPassword}
               onToggle={() => setShowPassword(!showPassword)}
               disabled={isLoading}
               placeholder="Enter your password"
+              error={fieldErrors.password}
               inputClassName="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] transition-all [&::-ms-reveal]:hidden"
             />
 
@@ -292,7 +341,9 @@ export function Login() {
                 </div>
               ) : (
                 <form onSubmit={handleForgotPasswordSubmit} className="space-y-4">
-                  <p className="text-sm text-gray-500">Provide your registered system administrator parameters to request an outbound security pass sequence key.</p>
+                  <p className="text-sm text-gray-500">
+                    Enter your registered administrator email address to request a password reset link.
+                  </p>
 
                   {modalError && (
                     <div className="p-3 text-xs font-medium text-red-700 bg-red-50 border border-red-100 rounded-lg">

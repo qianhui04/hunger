@@ -19,6 +19,17 @@ export function Register() {
   const [isLoading, setIsLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  const [submitted, setSubmitted] = useState(false);
+
+  const [fieldErrors, setFieldErrors] = useState({
+    name: '',
+    email: '',
+    studentId: '',
+    password: '',
+    confirmPassword: '',
+    agreed: '',
+  });
+
   const validatePasswordStructure = (password: string): boolean => {
     const passwordRegex = /^(?=.*\d)(?=.*[a-z])(?=.*[A-Z]).{8,}$/;
     return passwordRegex.test(password);
@@ -28,44 +39,52 @@ export function Register() {
     e.preventDefault();
     setErrorMessage(null);
 
-    // 1. Validate required fields
-    if (!formData.name || !formData.email || !formData.studentId || !formData.password) {
-      setErrorMessage('Please fill in all required fields.');
-      return;
-    }
+    // Validate all fields together
+    setSubmitted(true);
 
     const normalizedEmail = formData.email.trim().toLowerCase();
 
-    // 2. Validate UM email domain
-    if (
-      !normalizedEmail.endsWith('@um.edu.my') &&
-      !normalizedEmail.endsWith('@siswa.um.edu.my')
-    ) {
-      setErrorMessage(
-        'Please use your official UM email address (@um.edu.my OR @siswa.um.edu.my)'
-      );
+    const errors = {
+      name: !formData.name.trim()
+        ? 'Full Name is required.'
+        : '',
+
+      email: !normalizedEmail
+        ? 'UM Email Address is required.'
+        : !normalizedEmail.endsWith('@um.edu.my') &&
+          !normalizedEmail.endsWith('@siswa.um.edu.my')
+          ? 'Please use an official UM email address.'
+          : '',
+
+      studentId: !formData.studentId.trim()
+        ? 'Student / Staff ID is required.'
+        : '',
+
+      password: !formData.password
+        ? 'Password is required.'
+        : !validatePasswordStructure(formData.password)
+          ? 'Password must contain at least 8 characters, including uppercase, lowercase and a number.'
+          : '',
+
+      confirmPassword: !formData.confirmPassword
+        ? 'Please confirm your password.'
+        : formData.password !== formData.confirmPassword
+          ? 'Passwords do not match.'
+          : '',
+
+      agreed: !agreed
+        ? 'Please agree to the Terms and Conditions and Privacy Policy.'
+        : '',
+    };
+
+    setFieldErrors(errors);
+
+    if (Object.values(errors).some(error => error !== '')) {
+      setIsLoading(false);
       return;
     }
 
-    // 3. Validate password structure
-    if (!validatePasswordStructure(formData.password)) {
-      setErrorMessage('Password must be at least 8 characters long, containing at least one uppercase letter, one lowercase letter, and one number.');
-      return;
-    }
-
-    // 4. Validate password confirmation
-    if (formData.password !== formData.confirmPassword) {
-      setErrorMessage('Passwords do not match');
-      return;
-    }
-
-    // 5. Validate terms and conditions
-    if (!agreed) {
-      setErrorMessage('Please agree to the terms and conditions');
-      return;
-    }
-
-    setIsLoading(true);
+    setErrorMessage('');
 
     try {
       const apiBaseUrl = (
@@ -131,7 +150,14 @@ export function Register() {
         </div>
 
         <div className="bg-white rounded-2xl shadow-xl p-8 border border-gray-100">
-          <form onSubmit={handleRegister} className="space-y-5">
+          <form
+            onSubmit={handleRegister}
+            noValidate
+            className="space-y-5"
+          >
+            <p className="text-xs text-gray-500">
+              <span className="text-red-500">*</span> Indicates a required field.
+            </p>
             {errorMessage && (
               <div className="p-4 rounded-lg bg-[#FFEBEE] border border-[#FFCDD2] text-[#D32F2F] text-sm font-medium">
                 {errorMessage}
@@ -139,67 +165,121 @@ export function Register() {
             )}
 
             <div>
-              <label className="block text-sm font-medium text-[#212121] mb-2">Full Name</label>
+              <label className='block text-sm font-medium text-[#212121] mb-2'>Full Name
+                <span className="text-red-500">*</span>
+              </label>
               <div className="relative">
                 <User className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" size={20} />
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, name: e.target.value });
+
+                    if (e.target.value.trim()) {
+                      setFieldErrors(prev => ({ ...prev, name: '' }));
+                    }
+                  }}
                   placeholder="Enter your full name"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all ${fieldErrors.name ? 'border-red-500' : ''}`}
                 />
               </div>
+              {fieldErrors.name && (
+                <p className="mt-1 text-xs text-red-600">
+                  {fieldErrors.name}
+                </p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#212121] mb-2">UM Email Address</label>
+              <label className="block text-sm font-medium text-[#212121] mb-2">
+                UM Email Address
+                <span className="text-red-500">*</span>
+              </label>
+
               <div className="relative">
                 <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" size={20} />
+
                 <input
                   type="email"
                   value={formData.email}
-                  onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, email: e.target.value });
+
+                    if (e.target.value.trim()) {
+                      setFieldErrors(prev => ({ ...prev, email: '' }));
+                    }
+                  }}
                   placeholder="your.name@um.edu.my"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-4 py-3 border rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all ${fieldErrors.email ? 'border-red-500' : 'border-gray-200'
+                    }`}
                 />
               </div>
+
+              {fieldErrors.email && (
+                <p className="text-red-500 text-sm mt-1">{fieldErrors.email}</p>
+              )}
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#212121] mb-2">Student / Staff ID</label>
+              <label className='block text-sm font-medium text-[#212121] mb-2'>Student / Staff ID
+                <span className="text-red-500">*</span>
+              </label>
               <div className="relative">
                 <Shield className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" size={20} />
                 <input
                   type="text"
                   value={formData.studentId}
-                  onChange={(e) => setFormData({ ...formData, studentId: e.target.value })}
+                  onChange={(e) => {
+                    setFormData({ ...formData, studentId: e.target.value })
+                    if (e.target.value.trim()) {
+                      setFieldErrors(prev => ({ ...prev, studentId: '' }));
+                    }
+                  }}
                   placeholder="e.g., S12345678"
                   required
-                  className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all"
+                  className={`w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all ${fieldErrors.studentId ? 'border-red-500' : ''}`}
                 />
               </div>
+              {fieldErrors.studentId && (
+                <p className="mt-1 text-xs text-red-600">
+                  {fieldErrors.studentId}
+                </p>
+              )}
             </div>
 
             <PasswordInput
               label="Password"
               value={formData.password}
-              onChange={(value) => setFormData({ ...formData, password: value })}
+              onChange={(value) => {
+                setFormData({ ...formData, password: value });
+
+                if (value.trim()) {
+                  setFieldErrors(prev => ({ ...prev, password: '' }));
+                }
+              }}
               visible={showPassword}
               onToggle={() => setShowPassword(!showPassword)}
               placeholder="Create a strong password"
+              error={fieldErrors.password}
               inputClassName="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all"
             />
 
             <PasswordInput
               label="Confirm Password"
               value={formData.confirmPassword}
-              onChange={(value) => setFormData({ ...formData, confirmPassword: value })}
+              onChange={(value) => {
+                setFormData({ ...formData, confirmPassword: value })
+                if (value.trim()) {
+                  setFieldErrors(prev => ({ ...prev, confirmPassword: '' }));
+                }
+              }}
               visible={showConfirmPassword}
               onToggle={() => setShowConfirmPassword(!showConfirmPassword)}
               placeholder="Re-enter your password"
+              error={fieldErrors.confirmPassword}
               inputClassName="w-full pl-10 pr-12 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent transition-all"
             />
 
@@ -208,16 +288,34 @@ export function Register() {
                 <input
                   type="checkbox"
                   checked={agreed}
-                  onChange={(e) => setAgreed(e.target.checked)}
-                  className="w-4 h-4 mt-1 accent-[#2E7D32] rounded"
+                  onChange={(e) => {
+                    setAgreed(e.target.checked);
+
+                    if (e.target.checked) {
+                      setFieldErrors(prev => ({ ...prev, agreed: '' }));
+                    }
+                  }}
+                  required
+                  className={`w-4 h-4 mt-1 accent-[#2E7D32] rounded ${fieldErrors.agreed ? 'outline outline-1 outline-red-500' : ''
+                    }`}
                 />
                 <span className="text-sm text-[#212121]">
                   I agree to the{' '}
-                  <button type="button" className="text-[#2E7D32] hover:underline">Terms and Conditions</button>
+                  <button type="button" className="text-[#2E7D32] hover:underline">
+                    Terms and Conditions
+                  </button>
                   {' '}and{' '}
-                  <button type="button" className="text-[#2E7D32] hover:underline">Privacy Policy</button>
+                  <button type="button" className="text-[#2E7D32] hover:underline">
+                    Privacy Policy
+                  </button>
+                  <span className="text-red-500 ml-1">*</span>
                 </span>
               </label>
+              {fieldErrors.agreed && (
+                <p className="text-red-600 text-xs mt-1 ml-6">
+                  {fieldErrors.agreed}
+                </p>
+              )}
             </div>
 
             <Button
