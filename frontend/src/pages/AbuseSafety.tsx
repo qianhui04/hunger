@@ -82,7 +82,9 @@ interface TicketStatistics {
     userReports: number;
 }
 
-const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
+const apiBaseUrl = (
+    import.meta.env.VITE_apiBaseUrl || 'http://localhost:5000'
+).replace(/\/$/, '');
 
 export function AbuseSafety() {
     // Core Operational States
@@ -184,7 +186,7 @@ export function AbuseSafety() {
         setErrorMessage(null);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/tickets`);
+            const response = await fetch(`${apiBaseUrl}/api/tickets`);
             const result = await response.json();
 
             if (!response.ok) {
@@ -309,7 +311,7 @@ export function AbuseSafety() {
             }
 
             const response = await fetch(
-                `${API_BASE_URL}/tickets/${ticketId}/analyze`,
+                `${apiBaseUrl}/api/tickets/${ticketId}/analyze`,
                 {
                     method: 'POST',
                     headers: {
@@ -362,7 +364,7 @@ export function AbuseSafety() {
         setErrorMessage(null);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/tickets/statistics`);
+            const response = await fetch(`${apiBaseUrl}/api/tickets/statistics`);
             const result = await response.json();
 
             if (!response.ok) {
@@ -390,7 +392,7 @@ export function AbuseSafety() {
             setIsResolvingTicket(true);
             setErrorMessage(null);
 
-            const response = await fetch(`${API_BASE_URL}/tickets/${ticketId}/status`, {
+            const response = await fetch(`${apiBaseUrl}/api/tickets/${ticketId}/status`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json'
@@ -449,7 +451,7 @@ export function AbuseSafety() {
                 }
 
                 // Fetch configuration from backend
-                const response = await fetch(`${API_BASE_URL}/ai-config`, {
+                const response = await fetch(`${apiBaseUrl}/api/ai-config`, {
                     method: 'GET',
                     headers: {
                         'Authorization': `Bearer ${session.access_token}`,
@@ -507,7 +509,7 @@ export function AbuseSafety() {
                 throw new Error(getAdminErrorMessage('SESSION_EXPIRED'));
             }
 
-            const response = await fetch(`${API_BASE_URL}/ai-config`, {
+            const response = await fetch(`${apiBaseUrl}/api/ai-config`, {
                 method: 'PUT',
                 headers: {
                     'Authorization': `Bearer ${session.access_token}`,

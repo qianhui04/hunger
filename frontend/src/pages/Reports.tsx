@@ -115,7 +115,7 @@ export function Reports() {
       const token = await getAdminAccessToken();
 
       const response = await fetch(
-        `${API_BASE_URL}/reports/history`,
+        `${API_BASE_URL}/api/reports/history`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -166,7 +166,7 @@ export function Reports() {
       const token = await getAdminAccessToken();
 
       const response = await fetch(
-        `${API_BASE_URL}/reports/history/${id}`,
+        `${API_BASE_URL}/api/reports/history/${id}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -236,7 +236,7 @@ export function Reports() {
       const token = await getAdminAccessToken();
 
       const response = await fetch(
-        `${API_BASE_URL}/reports?${params.toString()}`,
+        `${API_BASE_URL}/api/reports?${params.toString()}`,
         {
           headers: {
             Authorization: `Bearer ${token}`
@@ -266,7 +266,7 @@ export function Reports() {
 
       // Save the generated report to history.
       const saveResponse = await fetch(
-        `${API_BASE_URL}/reports/history`,
+        `${API_BASE_URL}/api/reports/history`,
         {
           method: 'POST',
           headers: {
@@ -363,7 +363,7 @@ export function Reports() {
         const token = await getAdminAccessToken();
 
         const response = await fetch(
-          `${API_BASE_URL}/reports?${params.toString()}`,
+          `${API_BASE_URL}/api/reports?${params.toString()}`,
           {
             signal: controller.signal,
             headers: {
@@ -711,7 +711,7 @@ export function Reports() {
                         const token = await getAdminAccessToken();
 
                         const response = await fetch(
-                          `${API_BASE_URL}/reports/history/${report.id}`,
+                          `${API_BASE_URL}/api/reports/history/${report.id}`,
                           {
                             headers: {
                               Authorization: `Bearer ${token}`

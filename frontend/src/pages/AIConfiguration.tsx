@@ -53,7 +53,7 @@ export function AIConfiguration() {
                     throw new Error('Authentication session not found.');
                 }
 
-                const response = await fetch(`${API_BASE_URL}/ai-config`, {
+                const response = await fetch(`${API_BASE_URL}/api/ai-config`, {
                     method: 'GET',
                     headers: {
                         Authorization: `Bearer ${session.access_token}`,
@@ -110,7 +110,7 @@ export function AIConfiguration() {
                 throw new Error('Authentication session not found.');
             }
 
-            const response = await fetch(`${API_BASE_URL}/ai-config`, {
+            const response = await fetch(`${API_BASE_URL}/api/ai-config`, {
                 method: 'PUT',
                 headers: {
                     Authorization: `Bearer ${session.access_token}`,

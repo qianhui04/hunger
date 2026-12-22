@@ -57,7 +57,7 @@ export function UserActivity() {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/user-activity`);
+      const response = await fetch(`${API_BASE_URL}/api/user-activity`);
 
       if (!response.ok) {
         throw new Error('Failed to load user activity.');

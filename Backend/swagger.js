@@ -10,7 +10,9 @@ const options = {
         },
         servers: [
             {
-                url: 'http://localhost:5000'
+                url: process.env.FRONTEND_URL
+                    ? 'https://zero-hunger-um-backend.onrender.com'
+                    : 'http://localhost:5000'
             }
         ]
     },

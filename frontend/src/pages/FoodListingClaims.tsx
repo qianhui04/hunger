@@ -63,8 +63,8 @@ export function FoodListingClaims() {
                 setErrorMessage(null);
 
                 const [claimsResponse, listingResponse] = await Promise.all([
-                    fetch(`${API_BASE_URL}/food-listings/${id}/claims`),
-                    fetch(`${API_BASE_URL}/food-listings/${id}`),
+                    fetch(`${API_BASE_URL}/api/food-listings/${id}/claims`),
+                    fetch(`${API_BASE_URL}/api/food-listings/${id}`),
                 ]);
 
                 const claimsResult: ClaimsResponse =

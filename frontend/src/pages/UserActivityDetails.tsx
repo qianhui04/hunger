@@ -112,7 +112,7 @@ export function UserActivityDetails() {
     useEffect(() => {
         const fetchUserActivity = async () => {
             try {
-                const response = await fetch(`${API_BASE_URL}/user-activity/${userId}`);
+                const response = await fetch(`${API_BASE_URL}/api/user-activity/${userId}`);
                 if (!response.ok) {
                     throw new Error(`Server status: ${response.status}`);
                 }
