@@ -55,12 +55,18 @@ export function UserActivity() {
   const fetchUserActivity = async () => {
     setLoading(true);
     setError(null);
+
     try {
       const response = await fetch(`${API_BASE_URL}/user-activity`);
-      if (!response.ok) throw new Error(`Server status: ${response.status}`);
+
+      if (!response.ok) {
+        throw new Error('Failed to load user activity.');
+      }
 
       const data: UserActivityResponse = await response.json();
+
       console.log('USER ACTIVITY DATA:', data);
+
       setUsers(data.users || []);
 
       setStats(
@@ -72,10 +78,12 @@ export function UserActivity() {
           totalRestrictedUsers: 0
         }
       );
+
       setActivityData(data.monthlyActivity || []);
-    } catch (err: any) {
+
+    } catch (err) {
       console.error('Frontend Sync Fetch Error:', err);
-      setError(err.message || 'Failed to sync with central API metrics backend module.');
+      setError('Failed to load user activity. Please refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -156,7 +164,7 @@ export function UserActivity() {
 
     if (!is_restricted) {
       const input = window.prompt(
-        `Enter the violation reason for restricting ${userName}:`
+        `Enter the violation reason for restricting ${userName} (at least 10 characters long):`
       );
 
       if (input === null) {
@@ -166,17 +174,17 @@ export function UserActivity() {
       reason = input.trim();
 
       if (!reason) {
-        alert('Please provide a violation reason.');
+        alert('Please enter a violation reason.');
         return;
       }
 
       if (reason.length < 10) {
-        alert('Violation reason must contain at least 10 characters.');
+        alert('The restriction reason must be at least 10 characters long.');
         return;
       }
 
       if (reason.length > 500) {
-        alert('Violation reason cannot exceed 500 characters.');
+        alert('The restriction reason must not exceed 500 characters.');
         return;
       }
     }
@@ -203,7 +211,7 @@ export function UserActivity() {
       const result = await response.json();
 
       if (!response.ok) {
-        throw new Error(result.error || `Failed to ${action} user`);
+        throw new Error(`Failed to ${action} user.`);
       }
 
       setUsers((currentUsers) =>
@@ -219,7 +227,11 @@ export function UserActivity() {
         totalRestrictedUsers: currentStats.totalRestrictedUsers + (is_restricted ? -1 : 1),
       }));
 
-      alert(`User ${userName} has been ${action}ed.`);
+      alert(
+        action === 'restrict'
+          ? `${userName} has been restricted.`
+          : `${userName} has been unrestricted.`
+      );
     } catch (error) {
       console.error(`Failed to ${action} user:`, error);
       alert(`Failed to ${action} user. Please try again.`);

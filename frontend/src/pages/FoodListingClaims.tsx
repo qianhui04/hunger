@@ -73,18 +73,18 @@ export function FoodListingClaims() {
                 const listingResult = await listingResponse.json();
 
                 if (!claimsResponse.ok) {
-                    throw new Error('Failed to retrieve claims.');
+                    throw new Error('Failed to load claims for this food listing. Please refresh the page and try again.');
                 }
 
                 if (!listingResponse.ok) {
-                    throw new Error('Failed to retrieve food listing.');
+                    throw new Error('Failed to load this food listing. Please refresh the page and try again.');
                 }
 
                 setClaims(claimsResult.claims || []);
                 setListing(listingResult);
 
             } catch (error: any) {
-                setErrorMessage(error.message || 'Something went wrong.');
+                setErrorMessage(error.message || 'Failed to load the listing claims. Please try again.');
             } finally {
                 setLoading(false);
             }

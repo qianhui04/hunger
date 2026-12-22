@@ -192,9 +192,9 @@ export function Layout() {
               <div className="flex-1 min-w-0">
                 <p className="admin-sidebar-user-name text-sm font-medium truncate">{user?.name || 'Admin User'}</p>
                 <p className="admin-sidebar-user-email text-xs truncate">{user?.email || 'admin@um.edu.my'}</p>
-                {user?.role === 'super_admin' && (
+                {(user?.role === 'super_admin' || user?.role === 'admin') && (
                   <span className="admin-sidebar-role-badge">
-                    Super Admin
+                    {user.role === 'super_admin' ? 'Super Admin' : 'Admin'}
                   </span>
                 )}
               </div>
@@ -239,7 +239,7 @@ export function Layout() {
             </div>
 
             <p className="text-sm text-[#757575] mb-6 leading-relaxed">
-              Are you sure you want to log out? Any unsaved changes on your active forms will be lost.
+              Are you sure you want to log out?
             </p>
 
             <div className="flex justify-end gap-3">

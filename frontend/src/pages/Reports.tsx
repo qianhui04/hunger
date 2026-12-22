@@ -3,6 +3,7 @@ import { FileText, Download, Calendar, Filter, TrendingUp } from 'lucide-react';
 import { downloadCSV, downloadPDF, getCSVFileSize, getPDFFileSize } from '../utils/reportDownload';
 import { supabase } from '../lib/supabaseClient';
 import HistoryReportPreview from '../components/HistoryReportPreview';
+import Pagination from '../components/Pagination';
 
 interface ReportParams {
   type: string;
@@ -45,7 +46,7 @@ async function getAdminAccessToken(): Promise<string> {
   } = await supabase.auth.getSession();
 
   if (error || !session?.access_token) {
-    throw new Error('Your session has expired. Please log in again.');
+    throw new Error('Your session has expired. Please sign in again.');
   }
 
   return session.access_token;
@@ -72,15 +73,28 @@ export function Reports() {
   const [userActivityReport, setUserActivityReport] = useState<any>(null);
   const [locationActivityReport, setLocationActivityReport] = useState<any>(null);
   const [wasteReductionReport, setWasteReductionReport] = useState<any>(null);
-  const [error, setError] = useState(null);
   const [estimatedFileSize, setEstimatedFileSize] = useState<number | null>(null);
   const [recentReports, setRecentReports] = useState<ReportHistory[]>([]);
   const [selectedHistoryReport, setSelectedHistoryReport] =
     useState<HistoricalReport | null>(null);
   const historyPreviewRef = useRef<HTMLDivElement>(null);
+  const previewStatsRef = useRef<HTMLDivElement>(null);
 
   const [loadingHistory, setLoadingHistory] = useState(false);
   const [loadingReportId, setLoadingReportId] = useState<string | null>(null);
+  const [historyPage, setHistoryPage] = useState(1);
+  const HISTORY_PAGE_SIZE = 10;
+
+  const paginatedRecentReports = recentReports.slice(
+    (historyPage - 1) * HISTORY_PAGE_SIZE,
+    historyPage * HISTORY_PAGE_SIZE
+  );
+
+  const dateRangeError = !reportParams.startDate || !reportParams.endDate
+    ? 'Please select both a start date and an end date.'
+    : reportParams.startDate > reportParams.endDate
+      ? 'Start date cannot be later than end date.'
+      : null;
 
   const reportTypes = [
     { value: 'summary', label: 'Overall Summary Report', description: 'Comprehensive overview of all activities' },
@@ -110,12 +124,13 @@ export function Reports() {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to load report history.');
+        throw new Error('Failed to load report history. Please refresh the page and try again.');
       }
 
       const result = await response.json();
 
       setRecentReports(result.data || []);
+      setHistoryPage(1);
 
     } catch (error) {
       console.error('Error loading report history:', error);
@@ -129,6 +144,20 @@ export function Reports() {
   useEffect(() => {
     loadRecentReports(true);
   }, []);
+
+  const handleReportConfigChange = (updates: Partial<ReportParams>) => {
+    setReportParams((current) => ({
+      ...current,
+      ...updates,
+    }));
+
+    window.setTimeout(() => {
+      previewStatsRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'end',
+      });
+    }, 100);
+  };
 
   const handleViewHistory = async (id: string) => {
     setLoadingReportId(id);
@@ -146,7 +175,7 @@ export function Reports() {
       );
 
       if (!response.ok) {
-        throw new Error('Failed to retrieve historical report.');
+        throw new Error('Failed to retrieve historical report. Please try again.');
       }
 
       const result = await response.json();
@@ -162,7 +191,7 @@ export function Reports() {
 
     } catch (error) {
       console.error('Error viewing historical report:', error);
-      alert('Unable to open this report.');
+      alert('Failed to display this report. Please try again.');
     } finally {
       setLoadingReportId(null);
     }
@@ -192,6 +221,8 @@ export function Reports() {
   };
 
   const handleGenerateReport = async () => {
+    if (dateRangeError) return;
+
     setGenerating(true);
 
     try {
@@ -214,7 +245,7 @@ export function Reports() {
       );
 
       if (!response.ok) {
-        throw new Error(`Failed to generate report. ${response.status}`);
+        throw new Error('Failed to generate the report. Please check the selected date range and try again.');
       }
 
       const data = await response.json();
@@ -253,7 +284,7 @@ export function Reports() {
       );
 
       if (!saveResponse.ok) {
-        throw new Error('Report generated, but failed to save report history.');
+        throw new Error('The report was generated successfully, but could not be saved to report history.');
       }
 
       // Refresh Recent Reports.
@@ -281,7 +312,15 @@ export function Reports() {
       alert('Report generated successfully!');
     } catch (error) {
       console.error('Error generating report:', error);
-      alert(`Failed to generate report. Please try again.`);
+
+      if (
+        error instanceof Error &&
+        error.message === 'The report was generated successfully, but could not be saved to report history.'
+      ) {
+        alert(error.message);
+      } else {
+        alert('Failed to generate the report. Please check the selected date range and try again.');
+      }
     } finally {
       setGenerating(false);
     }
@@ -303,12 +342,7 @@ export function Reports() {
   useEffect(() => {
     const { type, startDate, endDate, format } = reportParams;
 
-    if (!type || !startDate || !endDate || !format) {
-      setEstimatedFileSize(null);
-      return;
-    }
-
-    if (startDate > endDate) {
+    if (!type || !startDate || !endDate || !format || startDate > endDate) {
       setEstimatedFileSize(null);
       return;
     }
@@ -339,14 +373,14 @@ export function Reports() {
         );
 
         if (!response.ok) {
-          throw new Error(`Failed to preview report: ${response.status}`);
+          throw new Error('Failed to retrieve the report. Please try again.');
         }
 
         const result = await response.json();
         const reportData = result.data;
 
         if (!result.success || !reportData) {
-          throw new Error('Invalid report response');
+          throw new Error('Failed to display report preview. Please try generating it again.');
         }
 
         if (reportParams.type === 'summary') {
@@ -455,7 +489,7 @@ export function Reports() {
                     name="reportType"
                     value={type.value}
                     checked={reportParams.type === type.value}
-                    onChange={(e) => setReportParams({ ...reportParams, type: e.target.value })}
+                    onChange={(e) => handleReportConfigChange({ type: e.target.value })}
                     className="mt-1 accent-[#2E7D32]"
                   />
                   <div>
@@ -477,7 +511,7 @@ export function Reports() {
               <input
                 type="date"
                 value={reportParams.startDate}
-                onChange={(e) => setReportParams({ ...reportParams, startDate: e.target.value })}
+                onChange={(e) => handleReportConfigChange({ startDate: e.target.value })}
                 className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
               />
             </div>
@@ -492,11 +526,17 @@ export function Reports() {
               <input
                 type="date"
                 value={reportParams.endDate}
-                onChange={(e) => setReportParams({ ...reportParams, endDate: e.target.value })}
+                onChange={(e) => handleReportConfigChange({ endDate: e.target.value })}
                 className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
               />
             </div>
           </div>
+
+          {dateRangeError && (
+            <div className="md:col-span-2 -mt-3 text-sm text-red-600" role="alert">
+              {dateRangeError}
+            </div>
+          )}
 
           {/* Export Format */}
           <div className="md:col-span-2">
@@ -510,7 +550,7 @@ export function Reports() {
                   name="format"
                   value="pdf"
                   checked={reportParams.format === 'pdf'}
-                  onChange={(e) => setReportParams({ ...reportParams, format: e.target.value })}
+                  onChange={(e) => handleReportConfigChange({ format: e.target.value })}
                   className="accent-[#2E7D32]"
                 />
                 <span className={`text-sm font-medium ${reportParams.format === 'pdf' ? 'text-[#2E7D32]' : 'text-[#9E9E9E]'
@@ -524,7 +564,7 @@ export function Reports() {
                   name="format"
                   value="csv"
                   checked={reportParams.format === 'csv'}
-                  onChange={(e) => setReportParams({ ...reportParams, format: e.target.value })}
+                  onChange={(e) => handleReportConfigChange({ format: e.target.value })}
                   className="accent-[#2E7D32]"
                 />
                 <span className={`text-sm font-medium ${reportParams.format === 'csv' ? 'text-[#2E7D32]' : 'text-[#9E9E9E]'
@@ -540,7 +580,7 @@ export function Reports() {
         <div className="mt-6 pt-6 border-t border-gray-200">
           <button
             onClick={handleGenerateReport}
-            disabled={generating}
+            disabled={generating || !!dateRangeError}
             className="w-full md:w-auto px-8 py-3 bg-[#2E7D32] text-white rounded-lg hover:bg-[#1B5E20] transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
           >
             {generating ? (
@@ -558,6 +598,43 @@ export function Reports() {
         </div>
       </div>
 
+      {/* Report Preview Stats */}
+      <div
+        ref={previewStatsRef}
+        className="grid grid-cols-1 md:grid-cols-3 gap-4 scroll-mt-6"
+      >
+        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
+          <div className="flex items-center gap-3 mb-2">
+            <TrendingUp size={20} className="text-[#2E7D32]" />
+            <h3 className="text-sm font-medium text-[#1B5E20]">Data Coverage</h3>
+          </div>
+          <p className="text-2xl font-semibold text-[#1B5E20]">{reportData?.data_coverage ?? '--'}</p>
+          <p className="text-xs text-[#558B2F] mt-1">For selected period</p>
+        </div>
+
+        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
+          <div className="flex items-center gap-3 mb-2">
+            <Filter size={20} className="text-[#2E7D32]" />
+            <h3 className="text-sm font-medium text-[#1B5E20]">Active Filters</h3>
+          </div>
+          <p className="text-2xl font-semibold text-[#1B5E20]">{reportingDays || 0} Days</p>
+          <p className="text-xs text-[#558B2F] mt-1">Date range selected</p>
+        </div>
+
+        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
+          <div className="flex items-center gap-3 mb-2">
+            <FileText size={20} className="text-[#2E7D32]" />
+            <h3 className="text-sm font-medium text-[#1B5E20]">Report Size</h3>
+          </div>
+          <p className="text-2xl font-semibold text-[#1B5E20]">
+            {estimatedFileSize !== null
+              ? estimatedFileSize < 1024
+                ? `${estimatedFileSize} B`
+                : `${(estimatedFileSize / 1024).toFixed(2)} KB`
+              : '--'}</p>
+          <p className="text-xs text-[#558B2F] mt-1">{reportParams.format?.toUpperCase() ?? 'Select format'}</p>
+        </div>
+      </div>
 
       {/* Recent Reports */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100">
@@ -580,98 +657,109 @@ export function Reports() {
           </div>
         ) : (
           <div className="divide-y divide-gray-100">
-            {recentReports.map((report) => (
-              <div
-                key={report.id}
-                className="px-6 py-4 hover:bg-[#F9FBF9] transition-colors"
-              >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-                  <div className="flex items-center gap-4 flex-1">
-                    <div className="w-10 h-10 rounded-lg bg-[#E8F5E9] flex items-center justify-center">
-                      <FileText size={20} className="text-[#2E7D32]" />
-                    </div>
-
-                    <div className="flex-1">
-                      <p className="text-sm font-medium text-[#212121]">
-                        {report.report_type
-                          .split('-')
-                          .map(word => word.charAt(0).toUpperCase() + word.slice(1))
-                          .join(' ')} Report
-                      </p>
-
-                      <div className="flex flex-wrap items-center gap-2 mt-1">
-                        <span className="text-xs text-[#9E9E9E]">
-                          {new Date(report.generated_at).toLocaleString('en-MY')}
-                        </span>
-
-                        <span className="text-xs text-[#9E9E9E]">•</span>
-
-                        <span className="text-xs text-[#9E9E9E]">
-                          {report.start_date} to {report.end_date}
-                        </span>
-
-                        <span className="text-xs px-2 py-1 rounded bg-[#F1F8E9] text-[#2E7D32]">
-                          {report.format.toUpperCase()}
-                        </span>
-                      </div>
-                    </div>
+            {paginatedRecentReports.map((report) => (<div
+              key={report.id}
+              className="px-6 py-4 hover:bg-[#F9FBF9] transition-colors"
+            >
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-4 flex-1">
+                  <div className="w-10 h-10 rounded-lg bg-[#E8F5E9] flex items-center justify-center">
+                    <FileText size={20} className="text-[#2E7D32]" />
                   </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      onClick={() => handleViewHistory(report.id)}
-                      disabled={loadingReportId === report.id}
-                      className="px-4 py-2 text-sm text-[#2E7D32] hover:bg-[#E8F5E9] rounded-lg transition-colors disabled:opacity-50"
-                    >
-                      {loadingReportId === report.id ? 'Loading...' : 'View'}
-                    </button>
+                  <div className="flex-1">
+                    <p className="text-sm font-medium text-[#212121]">
+                      {report.report_type
+                        .split('-')
+                        .map(word => word.charAt(0).toUpperCase() + word.slice(1))
+                        .join(' ')} Report
+                    </p>
 
+                    <div className="flex flex-wrap items-center gap-2 mt-1">
+                      <span className="text-xs text-[#9E9E9E]">
+                        {new Date(report.generated_at).toLocaleString('en-MY')}
+                      </span>
 
-                    <button
-                      onClick={async () => {
-                        setLoadingReportId(report.id);
+                      <span className="text-xs text-[#9E9E9E]">•</span>
 
-                        try {
-                          const token = await getAdminAccessToken();
+                      <span className="text-xs text-[#9E9E9E]">
+                        {report.start_date} to {report.end_date}
+                      </span>
 
-                          const response = await fetch(
-                            `${API_BASE_URL}/reports/history/${report.id}`,
-                            {
-                              headers: {
-                                Authorization: `Bearer ${token}`
-                              }
-                            }
-                          );
-
-                          if (!response.ok) {
-                            throw new Error('Failed to retrieve historical report.');
-                          }
-
-                          const result = await response.json();
-
-                          // Download the saved report using its original format.
-                          handleDownloadHistory(result.data);
-
-                        } catch (error) {
-                          console.error(error);
-                          alert('Unable to download this report.');
-                        } finally {
-                          setLoadingReportId(null);
-                        }
-                      }}
-                      disabled={loadingReportId === report.id}
-                      className="px-4 py-2 text-sm bg-[#2E7D32] text-white hover:bg-[#1B5E20] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
-                    >
-                      <Download size={16} />
-                      {loadingReportId === report.id ? 'Downloading...' : 'Download'}
-                    </button>
+                      <span className="text-xs px-2 py-1 rounded bg-[#F1F8E9] text-[#2E7D32]">
+                        {report.format.toUpperCase()}
+                      </span>
+                    </div>
                   </div>
                 </div>
+
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => handleViewHistory(report.id)}
+                    disabled={loadingReportId === report.id}
+                    className="px-4 py-2 text-sm text-[#2E7D32] hover:bg-[#E8F5E9] rounded-lg transition-colors disabled:opacity-50"
+                  >
+                    {loadingReportId === report.id ? 'Loading...' : 'View'}
+                  </button>
+
+
+                  <button
+                    onClick={async () => {
+                      setLoadingReportId(report.id);
+
+                      try {
+                        const token = await getAdminAccessToken();
+
+                        const response = await fetch(
+                          `${API_BASE_URL}/reports/history/${report.id}`,
+                          {
+                            headers: {
+                              Authorization: `Bearer ${token}`
+                            }
+                          }
+                        );
+
+                        if (!response.ok) {
+                          throw new Error('Failed to retrieve historical report.');
+                        }
+
+                        const result = await response.json();
+
+                        // Download the saved report using its original format.
+                        handleDownloadHistory(result.data);
+
+                      } catch (error) {
+                        console.error(error);
+                        alert('Failed to download this report. Please try again.');
+                      } finally {
+                        setLoadingReportId(null);
+                      }
+                    }}
+                    disabled={loadingReportId === report.id}
+                    className="px-4 py-2 text-sm bg-[#2E7D32] text-white hover:bg-[#1B5E20] rounded-lg transition-colors flex items-center gap-2 disabled:opacity-50"
+                  >
+                    <Download size={16} />
+                    {loadingReportId === report.id ? 'Downloading...' : 'Download'}
+                  </button>
+                </div>
               </div>
+            </div>
             ))}
           </div>
         )}
+        {!loadingHistory && recentReports.length > HISTORY_PAGE_SIZE && (
+          <div className="px-6 py-4 border-t border-gray-100">
+            <Pagination
+              currentPage={historyPage}
+              totalItems={recentReports.length}
+              pageSize={HISTORY_PAGE_SIZE}
+              onPageChange={setHistoryPage}
+              itemLabel="reports"
+            />
+          </div>
+        )}
       </div>
+
 
       {/* Historical Report Preview */}
       {selectedHistoryReport && (
@@ -744,41 +832,6 @@ export function Reports() {
           </div>
         </div>
       )}
-
-      {/* Report Preview Stats */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
-          <div className="flex items-center gap-3 mb-2">
-            <TrendingUp size={20} className="text-[#2E7D32]" />
-            <h3 className="text-sm font-medium text-[#1B5E20]">Data Coverage</h3>
-          </div>
-          <p className="text-2xl font-semibold text-[#1B5E20]">{reportData?.data_coverage ?? '--'}</p>
-          <p className="text-xs text-[#558B2F] mt-1">For selected period</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
-          <div className="flex items-center gap-3 mb-2">
-            <Filter size={20} className="text-[#2E7D32]" />
-            <h3 className="text-sm font-medium text-[#1B5E20]">Active Filters</h3>
-          </div>
-          <p className="text-2xl font-semibold text-[#1B5E20]">{reportingDays || 0} Days</p>
-          <p className="text-xs text-[#558B2F] mt-1">Date range selected</p>
-        </div>
-
-        <div className="bg-gradient-to-br from-[#E8F5E9] to-[#F1F8E9] rounded-xl p-6 border border-[#2E7D32]/20">
-          <div className="flex items-center gap-3 mb-2">
-            <FileText size={20} className="text-[#2E7D32]" />
-            <h3 className="text-sm font-medium text-[#1B5E20]">Report Size</h3>
-          </div>
-          <p className="text-2xl font-semibold text-[#1B5E20]">
-            {estimatedFileSize !== null
-              ? estimatedFileSize < 1024
-                ? `${estimatedFileSize} B`
-                : `${(estimatedFileSize / 1024).toFixed(2)} KB`
-              : '--'}</p>
-          <p className="text-xs text-[#558B2F] mt-1">{reportParams.format?.toUpperCase() ?? 'Select format'}</p>
-        </div>
-      </div>
     </div>
   );
 }

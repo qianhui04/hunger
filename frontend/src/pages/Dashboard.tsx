@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import { StatCard } from '../components/StatCard';
-import { Package, Users, TrendingUp, Calendar, AlertTriangle, RefreshCw, User, Clock } from 'lucide-react';
+import { Package, Users, TrendingUp, Calendar, AlertTriangle, RefreshCw, User, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { formatTime } from '@/utils/dateFormatter';
 import CardContainer from '@/components/CardContainer';
+import Pagination from '../components/Pagination';
 
 const COLORS = ['#2E7D32', '#66BB6A', '#338A3E', '#98EE99', '#4CAF50'];
 
@@ -20,6 +21,280 @@ interface HeatmapRow {
   '12:00': number;
   '17:00': number;
 }
+
+const getLocalDateString = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+
+  return `${year}-${month}-${day}`;
+};
+
+const getWeekRangeLabel = (dateString: string) => {
+  const selectedDate = new Date(`${dateString}T00:00:00`);
+
+  const start = new Date(selectedDate);
+  start.setDate(selectedDate.getDate() - selectedDate.getDay());
+
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+
+  const options: Intl.DateTimeFormatOptions = {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric'
+  };
+
+  return `${start.toLocaleDateString('en-GB', options)} – ${end.toLocaleDateString('en-GB', options)}`;
+};
+
+const formatLocalDate = (date: Date) => {
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+};
+
+const parseLocalDate = (dateString: string) =>
+  new Date(`${dateString}T00:00:00`);
+
+const formatDisplayDate = (dateString: string) =>
+  parseLocalDate(dateString).toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+
+interface CalendarDatePickerProps {
+  selectedDate: string;
+  onDateChange: (date: string) => void;
+}
+
+function CalendarDatePicker({
+  selectedDate,
+  onDateChange,
+}: CalendarDatePickerProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [viewDate, setViewDate] = useState(() =>
+    parseLocalDate(selectedDate)
+  );
+
+  const today = new Date();
+  const currentYear = today.getFullYear();
+  const selected = parseLocalDate(selectedDate);
+
+  const year = viewDate.getFullYear();
+  const month = viewDate.getMonth();
+
+  const firstDay = new Date(year, month, 1);
+  const startingDay = firstDay.getDay();
+
+  // Six rows, Sunday to Saturday
+  const calendarDays = Array.from({ length: 42 }, (_, index) =>
+    new Date(year, month, index - startingDay + 1)
+  );
+
+  const changeMonth = (newMonth: number) => {
+    setViewDate(new Date(year, newMonth, 1));
+  };
+
+  const changeYear = (newYear: number) => {
+    setViewDate(new Date(newYear, month, 1));
+  };
+
+  const selectDate = (date: Date) => {
+    if (date > today) return;
+
+    onDateChange(formatLocalDate(date));
+    setViewDate(date);
+    setIsOpen(false);
+  };
+
+  return (
+    <div className="relative">
+      {/* Compact calendar trigger */}
+      <button
+        type="button"
+        onClick={() => setIsOpen((prev) => !prev)}
+        className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-[#2E7D32] transition-colors"
+        aria-label="Select dashboard week"
+        aria-expanded={isOpen}
+      >
+        <Calendar size={17} />
+        <span>{formatDisplayDate(selectedDate)}</span>
+      </button>
+
+      {isOpen && (
+        <div className="absolute right-0 top-full mt-2 z-50 w-72 rounded-xl border border-gray-200 bg-white p-4 shadow-lg">
+          {/* Month and year selectors */}
+          <div className="flex items-center justify-between gap-2 mb-4">
+            <button
+              type="button"
+              onClick={() => setViewDate(new Date(year, month - 1, 1))}
+              className="p-1.5 rounded-md hover:bg-gray-100 text-gray-600"
+              aria-label="Previous month"
+            >
+              <ChevronLeft size={18} />
+            </button>
+
+            <div className="flex items-center gap-2">
+              <select
+                value={month}
+                onChange={(e) => changeMonth(Number(e.target.value))}
+                className="text-sm font-semibold text-gray-700 bg-transparent outline-none cursor-pointer"
+                aria-label="Select month"
+              >
+                {Array.from({ length: 12 }, (_, index) => (
+                  <option key={index} value={index}>
+                    {new Date(2000, index, 1).toLocaleDateString('en-GB', {
+                      month: 'long',
+                    })}
+                  </option>
+                ))}
+              </select>
+
+              <select
+                value={year}
+                onChange={(e) => changeYear(Number(e.target.value))}
+                className="text-sm font-semibold text-gray-700 bg-transparent outline-none cursor-pointer"
+                aria-label="Select year"
+              >
+                {Array.from(
+                  { length: currentYear - 1899 },
+                  (_, index) => currentYear - index
+                ).map((y) => (
+                  <option key={y} value={y}>{y}</option>
+                ))}
+              </select>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => setViewDate(new Date(year, month + 1, 1))}
+              disabled={
+                year > currentYear ||
+                (year === currentYear && month >= today.getMonth())
+              }
+              className="p-1.5 rounded-md hover:bg-gray-100 text-gray-600 disabled:opacity-30 disabled:cursor-not-allowed"
+              aria-label="Next month"
+            >
+              <ChevronRight size={18} />
+            </button>
+          </div>
+
+          {/* Weekday headings */}
+          <div className="grid grid-cols-7 mb-2">
+            {['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'].map((day) => (
+              <div
+                key={day}
+                className="text-center text-xs font-medium text-gray-400 py-1"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          {/* Calendar dates */}
+          <div className="grid grid-cols-7 gap-y-1">
+            {calendarDays.map((date, index) => {
+              const isCurrentMonth = date.getMonth() === month;
+              const isSelected =
+                formatLocalDate(date) === selectedDate;
+              const isToday =
+                formatLocalDate(date) === formatLocalDate(today);
+              const isFuture = date > today;
+
+              return (
+                <button
+                  key={index}
+                  type="button"
+                  disabled={isFuture}
+                  onClick={() => selectDate(date)}
+                  className={`h-9 w-9 mx-auto rounded-full text-xs transition-colors
+                    ${isSelected
+                      ? 'bg-[#2E7D32] text-white font-semibold'
+                      : isToday
+                        ? 'border border-[#2E7D32] text-[#2E7D32]'
+                        : isCurrentMonth
+                          ? 'text-gray-700 hover:bg-green-50'
+                          : 'text-gray-300 hover:bg-gray-50'}
+                    ${isFuture ? 'opacity-30 cursor-not-allowed' : ''}
+                  `}
+                >
+                  {date.getDate()}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Today Button */}
+          <div className="flex justify-end mt-3 pt-3 border-t border-gray-100">
+            <button
+              type="button"
+              onClick={() => selectDate(today)}
+              className="text-sm font-medium text-[#2E7D32] hover:text-[#1B5E20] transition-colors"
+            >
+              Today
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+const wrapLocationName = (name: string, maxChars = 20) => {
+  const words = name.split(' ');
+  const lines: string[] = [];
+  let currentLine = '';
+
+  words.forEach((word) => {
+    const testLine = currentLine
+      ? `${currentLine} ${word}`
+      : word;
+
+    if (testLine.length > maxChars && currentLine) {
+      lines.push(currentLine);
+      currentLine = word;
+    } else {
+      currentLine = testLine;
+    }
+  });
+
+  if (currentLine) {
+    lines.push(currentLine);
+  }
+
+  return lines;
+};
+
+const LocationAxisTick = ({ x, y, payload }: any) => {
+  const lines = wrapLocationName(String(payload.value));
+
+  return (
+    <text
+      x={x - 8}
+      y={y}
+      textAnchor="end"
+      fill="#9E9E9E"
+      fontSize={11}
+    >
+      {lines.map((line, index) => (
+        <tspan
+          key={index}
+          x={x - 8}
+          dy={
+            index === 0
+              ? `${-(lines.length - 1) * 6}px`
+              : '12px'
+          }
+        >
+          {line}
+        </tspan>
+      ))}
+    </text>
+  );
+};
 
 export function Dashboard() {
   const getMatrixCellColor = (value: number) => {
@@ -58,17 +333,47 @@ export function Dashboard() {
   const [matrixData, setMatrixData] = useState<HeatmapRow[]>([]);
   const [showExpiringListings, setShowExpiringListings] = useState(false);
   const [expiringSoonListings, setExpiringSoonListings] = useState([]);
+  const [selectedWeekDate, setSelectedWeekDate] = useState(
+    () => getLocalDateString(new Date())
+  );
+  const [showAllLocations, setShowAllLocations] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
+  const expiringListingsRef = useRef<HTMLDivElement>(null);
+
+  const [todayListingsPage, setTodayListingsPage] = useState(1);
+
+  const TODAY_LISTINGS_PAGE_SIZE = 10;
+
+  const paginatedTodayListings = todayListings.slice(
+    (todayListingsPage - 1) * TODAY_LISTINGS_PAGE_SIZE,
+    todayListingsPage * TODAY_LISTINGS_PAGE_SIZE
+  );
+
+  useEffect(() => {
+    setTodayListingsPage(1);
+  }, [todayListings.length]);
+
+  useEffect(() => {
+    if (showExpiringListings) {
+      requestAnimationFrame(() => {
+        expiringListingsRef.current?.scrollIntoView({
+          behavior: 'smooth',
+          block: 'nearest',
+        });
+      });
+    }
+  }, [showExpiringListings]);
 
   const fetchDashboardMetrics = async () => {
-    setLoading(true);
     setError(null);
     try {
-      const response = await fetch('http://localhost:5000/api/dashboard-metrics');
-      if (!response.ok) throw new Error(`Server status: ${response.status}`);
+      const response = await fetch(
+        `http://localhost:5000/api/dashboard-metrics?weekDate=${selectedWeekDate}`
+      );
+      if (!response.ok) throw new Error('Dashboard data could not be loaded.');
 
       const data = await response.json();
       setStats(data.stats);
@@ -77,8 +382,8 @@ export function Dashboard() {
       setTodayListings(data.todayListings);
       setExpiringSoonListings(data.stats.expiring_soon_listings ?? []);
     } catch (err: any) {
-      console.error('Frontend Sync Fetch Error:', err);
-      setError(err.message || 'Failed to sync with central API metrics backend module.');
+      console.error('Error loading dashboard:', err);
+      setError('Failed to load dashboard information. Please refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -86,7 +391,20 @@ export function Dashboard() {
 
   useEffect(() => {
     fetchDashboardMetrics();
-  }, [location.key]);
+  }, [location.key, selectedWeekDate]);
+
+  const sortedLocationActivity = [...chartData.locationActivity].sort(
+    (a, b) => b.value - a.value
+  );
+
+  const displayedLocations = showAllLocations
+    ? sortedLocationActivity
+    : sortedLocationActivity.slice(0, 8);
+
+  const locationChartHeight = Math.max(
+    320,
+    displayedLocations.length * 65
+  );
 
   return (
     <div className="min-h-screen bg-gray-50/70">
@@ -269,7 +587,10 @@ export function Dashboard() {
 
               {/* Expiring Listings Table */}
               {showExpiringListings && stats.expiring_soon > 0 && (
-                <div className="border-t border-gray-200 pt-2">
+                <div
+                  ref={expiringListingsRef}
+                  className="border-t border-gray-200 pt-2"
+                >
                   {/* Table Header */}
                   <div className="border-b border-gray-200 px-5 py-4 sm:px-6">
                     <h2 className="text-base font-semibold text-gray-900">
@@ -341,6 +662,15 @@ export function Dashboard() {
                       </table>
                     </div>
                   )}
+                  <div className="mt-4 border-t border-gray-100 pt-4">
+                    <Pagination
+                      currentPage={todayListingsPage}
+                      totalItems={todayListings.length}
+                      pageSize={TODAY_LISTINGS_PAGE_SIZE}
+                      onPageChange={setTodayListingsPage}
+                      itemLabel="listings"
+                    />
+                  </div>
                 </div>
               )}
             </CardContainer>
@@ -368,7 +698,7 @@ export function Dashboard() {
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-gray-100 bg-white">
-                      {todayListings.map((listing, index) => {
+                      {paginatedTodayListings.map((listing, index) => {
                         const currentStatus = statusStyles[listing.status as keyof typeof statusStyles] || statusStyles.available;
                         const pickUpStart = formatTime(listing.pickup_start);
                         console.log('PICKUP DATE:', listing.pickup_start);
@@ -409,10 +739,28 @@ export function Dashboard() {
             {/* Charts Grid */}
             <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
 
+
               {/* Weekly Distribution */}
               <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
                 <div className="mb-5">
-                  <h2 className="text-base sm:text-lg font-semibold text-[#212121] mb-4">Weekly Food Distribution</h2>
+
+                  <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-4">
+                    <div>
+                      <h2 className="text-base sm:text-lg font-semibold text-[#212121]">
+                        Weekly Food Distribution
+                      </h2>
+
+                      <p className="text-xs text-gray-400 mt-1">
+                        {getWeekRangeLabel(selectedWeekDate)} (Sun – Sat)
+                      </p>
+                    </div>
+
+                    <CalendarDatePicker
+                      selectedDate={selectedWeekDate}
+                      onDateChange={setSelectedWeekDate}
+                    />
+                  </div>
+
                   <div className="w-full h-[260px] sm:h-[300px]">
                     <ResponsiveContainer width="100%" height="100%">
                       {chartData.weeklyActivity.every(
@@ -421,7 +769,7 @@ export function Dashboard() {
                           day.claimed === 0
                       ) ? (
                         <div className="flex h-full items-center justify-center text-sm text-gray-400">
-                          No portion claims recorded this week.
+                          No food distribution activity recorded for this week.
                         </div>
                       ) : (
                         <BarChart
@@ -430,7 +778,11 @@ export function Dashboard() {
                         >
                           <CartesianGrid strokeDasharray="3 3" stroke="#F1F8E9" />
 
-                          <XAxis dataKey="name" stroke="#9E9E9E" tick={{ fontSize: 11 }} />
+                          <XAxis
+                            dataKey="name"
+                            stroke="#9E9E9E"
+                            tick={{ fontSize: 11 }}
+                          />
 
                           <YAxis
                             stroke="#9E9E9E"
@@ -447,9 +799,26 @@ export function Dashboard() {
                             }}
                           />
 
-                          <Bar dataKey="listings" fill="#2E7D32" name="Listing Events" radius={[6, 6, 0, 0]} />
-                          <Bar dataKey="shared" fill="#2E7D32" name="Portions Shared" radius={[6, 6, 0, 0]} />
-                          <Bar dataKey="claimed" fill="#2E7D32" name="Portions Claimed" radius={[6, 6, 0, 0]} />
+                          <Bar
+                            dataKey="listings"
+                            fill="#2E7D32"
+                            name="Listing Events"
+                            radius={[6, 6, 0, 0]}
+                          />
+
+                          <Bar
+                            dataKey="shared"
+                            fill="#66BB6A"
+                            name="Portions Shared"
+                            radius={[6, 6, 0, 0]}
+                          />
+
+                          <Bar
+                            dataKey="claimed"
+                            fill="#338A3E"
+                            name="Portions Claimed"
+                            radius={[6, 6, 0, 0]}
+                          />
                         </BarChart>
                       )}
                     </ResponsiveContainer>
@@ -488,25 +857,95 @@ export function Dashboard() {
               </div>
             </div>
 
+
             {/* Location Activity */}
             <div className="min-w-0 rounded-xl border border-gray-200 bg-white p-5 shadow-sm sm:p-6">
-              <h2 className="mb-4 text-base sm:text-lg font-semibold text-[#212121]">Most Active Locations</h2>
+              <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                  <h2 className="text-base sm:text-lg font-semibold text-[#212121]">
+                    Most Active Locations
+                  </h2>
+                  <p className="mt-1 text-xs text-gray-500">
+                    Food listings created this week
+                  </p>
+                </div>
 
-              <div className="w-full h-[300px] sm:h-[320px]">
-                <ResponsiveContainer width="100%" height="100%">
-                  {chartData.locationActivity.length === 0 ? (
-                    <div className='flex items-center justify-center h-full text-sm text-gray-400'>No listings positions tracked this week</div>
-                  ) : (
-                    <BarChart data={chartData.locationActivity} layout="vertical" margin={{ left: -50, right: 20, top: 5, bottom: 5 }}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#F1F8E9" />
-                      <XAxis type="number" stroke="#9E9E9E" allowDecimals={false} tick={{ fontSize: 11 }} />
-                      <YAxis dataKey="name" type="category" stroke="#9E9E9E" width={200} tick={{ fontSize: 11 }} />
-                      <Tooltip contentStyle={{ backgroundColor: 'white', border: '1px solid #E0E0E0', borderRadius: '8px', fontSize: '12px' }} />
-                      <Bar dataKey="value" fill="#66BB6A" radius={[0, 6, 6, 0]} />
-                    </BarChart>
-                  )}
-                </ResponsiveContainer>
+                {sortedLocationActivity.length > 8 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllLocations(prev => !prev)}
+                    aria-expanded={showAllLocations}
+                    className="self-start sm:self-auto text-xs font-medium text-green-700 hover:text-green-900 hover:underline"
+                  >
+                    {showAllLocations ? 'Show Top 8 ↑' : 'View All Locations ↓'}
+                  </button>
+                )}
               </div>
+
+              {sortedLocationActivity.length === 0 ? (
+                <div className="flex h-[300px] items-center justify-center text-sm text-gray-400">
+                  No listings positions tracked this week
+                </div>
+              ) : (
+                <div
+                  className={
+                    showAllLocations
+                      ? "max-h-[420px] overflow-y-auto overflow-x-hidden pr-2"
+                      : ""
+                  }
+                >
+                  <div
+                    style={{ height: `${locationChartHeight}px` }}
+                    className="w-full"
+                  >
+                    <ResponsiveContainer width="100%" height="100%">
+                      <BarChart
+                        data={displayedLocations}
+                        layout="vertical"
+                        margin={{ left: 0, right: 20, top: 5, bottom: 5 }}
+                      >
+                        <CartesianGrid
+                          strokeDasharray="3 3"
+                          stroke="#F1F8E9"
+                        />
+
+                        <XAxis
+                          type="number"
+                          stroke="#9E9E9E"
+                          allowDecimals={false}
+                          tick={{ fontSize: 11 }}
+                        />
+
+                        <YAxis
+                          dataKey="name"
+                          type="category"
+                          stroke="#9E9E9E"
+                          width={140}
+                          tick={<LocationAxisTick />}
+                          interval={0}
+                        />
+
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'white',
+                            border: '1px solid #E0E0E0',
+                            borderRadius: '8px',
+                            fontSize: '12px',
+                          }}
+                          formatter={(value) => [`${value} listings`, 'Food Listings']}
+                        />
+
+                        <Bar
+                          dataKey="value"
+                          name="Food Listings"
+                          fill="#66BB6A"
+                          radius={[0, 6, 6, 0]}
+                        />
+                      </BarChart>
+                    </ResponsiveContainer>
+                  </div>
+                </div>
+              )}
             </div>
 
             {/* Food Pickup Success Heatmap Component */}

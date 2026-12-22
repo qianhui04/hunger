@@ -84,7 +84,7 @@ export function FoodListingDetails() {
     useEffect(() => {
         async function fetchListings() {
             if (!id) {
-                setErrorMessage('Food listing ID is missing.');
+                setErrorMessage('This food listing could not be identified. Return to the listings page and try again.');
                 setLoading(false);
                 return;
             }
@@ -100,11 +100,11 @@ export function FoodListingDetails() {
                 const result = await response.json();
 
                 if (!response.ok) {
-                    throw new Error(result.error || 'Visibility update rejected by server.');
+                    throw new Error(result.error || 'Failed to update this listing’s availability. Please try again.');
                 }
 
                 if (!result) {
-                    setErrorMessage('Food listing not found.');
+                    setErrorMessage('This food listing could not be found. It may have been deleted.Food listing not found.');
                     return;
                 }
 
@@ -129,7 +129,7 @@ export function FoodListingDetails() {
         if (!listing) return;
 
         const confirmed = window.confirm(
-            `Are you sure you want to close "${listing.event_name}"?`
+            `Are you sure you want to hide "${listing.event_name}"?`
         );
 
         if (!confirmed) return;
@@ -151,10 +151,10 @@ export function FoodListingDetails() {
 
             setListing({ ...listing, status: 'not_available' });
 
-            alert(`Listing successfully marked as ${'not_available'}!`);
+            alert('Food listing is now unavailable.');
 
         } catch (error: any) {
-            alert(`Could not update database: ${error.message}`);
+            alert('Failed to update this food listing. Please try again.');
         }
 
         setClosing(false);
@@ -192,7 +192,8 @@ export function FoodListingDetails() {
             alert('Food listing suspended successfully.');
 
         } catch (error: any) {
-            alert(`Could not suspend listing: ${error.message}`);
+            console.error('Error suspending food listing:', error);
+            alert('Failed to suspend this food listing. Please try again.');
         } finally {
             setSuspending(false);
         }
@@ -489,11 +490,9 @@ export function FoodListingDetails() {
                         <CardContainer title="Admin Actions">
                             <div className="p-5 sm:p-6 space-y-3">
                                 <Button
-                                    variant='primary'
-                                    onClick={() => {
-                                        navigate(`/food-listings/${listing.id}/claims`);
-                                    }}
-                                // className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-300 bg-white px-4 py-3 text-sm font-medium text-gray-700 transition hover:bg-gray-50"
+                                    variant="primary"
+                                    title="View users who claimed this listing and claim details."
+                                    onClick={() => navigate(`/food-listings/${listing.id}/claims`)}
                                 >
                                     <Users size={17} />
                                     View Claims
@@ -502,6 +501,7 @@ export function FoodListingDetails() {
                                 <Button
                                     onClick={handleCloseListing}
                                     disabled={!isAvailable || closing}
+                                    title="Hide the food listing from users on the mobile app."
                                     variant='destructive'
                                 >
                                     {closing ? (
@@ -509,12 +509,13 @@ export function FoodListingDetails() {
                                     ) : (
                                         <Ban size={17} />
                                     )}
-                                    {closing ? 'Closing...' : 'Close Listing'}
+                                    {closing ? 'Hiding...' : 'Hide Listing'}
                                 </Button>
 
                                 <Button
                                     onClick={handleSuspendListing}
                                     disabled={listing.status === 'suspended' || suspending}
+                                    title='Permanently suspend the food listing for policy violations.'
                                     variant={listing.status === 'suspended' ? 'secondary' : 'destructive'}
                                 >
                                     {suspending ? (
@@ -532,11 +533,6 @@ export function FoodListingDetails() {
                                             : 'Suspend Listing'}
                                 </Button>
                             </div>
-
-                            <p className="px-5 sm:px-6 mb-5 text-xs leading-5 text-gray-500">
-                                Closing a listing changes its status to closed. Other actions
-                                must be connected to their respective workflows.
-                            </p>
                         </CardContainer>
                     </aside>
                 </div>

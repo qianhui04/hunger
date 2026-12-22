@@ -17,7 +17,8 @@ class AbuseAIConfigController {
 
             return res.status(500).json({
                 success: false,
-                message: 'Failed to retrieve AI configuration.'
+                code: 'CONFIG_LOAD_FAILED',
+                message: 'Unable to retrieve AI configuration.'
             });
         }
     }
@@ -49,9 +50,10 @@ class AbuseAIConfigController {
             if (!allValues.every(value =>
                 typeof value === 'number' && Number.isFinite(value)
             )) {
-                return res.status(400).json({
+                return res.status(500).json({
                     success: false,
-                    message: 'All configuration values must be valid numbers.'
+                    code: 'CONFIG_SAVE_FAILED',
+                    message: 'Unable to save AI configuration.'
                 });
             }
 
@@ -72,6 +74,7 @@ class AbuseAIConfigController {
             if (Math.abs(totalWeight - 100) > 0.001) {
                 return res.status(400).json({
                     success: false,
+                    code: 'INVALID_WEIGHT_TOTAL',
                     message: 'Severity weights must total exactly 100%.'
                 });
             }

@@ -1,3 +1,4 @@
+
 import { Eye, EyeOff, Lock } from 'lucide-react';
 
 interface PasswordInputProps {
@@ -14,9 +15,9 @@ interface PasswordInputProps {
     inputClassName?: string;
     toggleClassName?: string;
     iconSize?: number;
+    error?: string;
 }
 
-/** Shared password field UI. Password validation and visibility state stay in the page. */
 export function PasswordInput({
     label,
     value,
@@ -31,16 +32,22 @@ export function PasswordInput({
     inputClassName = 'w-full pl-10 pr-12 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] transition-all',
     toggleClassName = 'absolute right-3 top-1/2 -translate-y-1/2 text-[#9E9E9E] hover:text-[#2E7D32] transition-colors',
     iconSize = 20,
+    error,
 }: PasswordInputProps) {
     return (
         <div>
-            <label className={labelClassName}>{label}</label>
+            <label className={labelClassName}>
+                {label}
+                {required && <span className="text-red-500 ml-1">*</span>}
+            </label>
+
             <div className="relative">
                 <Lock
                     className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]"
                     size={iconSize}
                     aria-hidden="true"
                 />
+
                 <input
                     type={visible ? 'text' : 'password'}
                     value={value}
@@ -48,8 +55,11 @@ export function PasswordInput({
                     onChange={(event) => onChange(event.target.value)}
                     placeholder={placeholder}
                     required={required}
-                    className={inputClassName}
+                    aria-invalid={Boolean(error)}
+                    className={`${inputClassName} ${error ? '!border-red-500 focus:!ring-red-500' : ''
+                        }`}
                 />
+
                 {showToggle && onToggle && (
                     <button
                         type="button"
@@ -63,6 +73,12 @@ export function PasswordInput({
                     </button>
                 )}
             </div>
+
+            {error && (
+                <p className="mt-1 text-xs text-red-600" role="alert">
+                    {error}
+                </p>
+            )}
         </div>
     );
 }

@@ -50,9 +50,36 @@ exports.getMainOverviewMetrics = async (req, res) => {
             pax_distributed += physicallyClaimedCount;
         });
 
-        const today = new Date();
-        const startOfWeek = new Date(today);
-        startOfWeek.setDate(today.getDate() - today.getDay());
+
+        // Calculate the selected week's Sunday to Saturday date range
+        const weekDate = req.query.weekDate;
+
+        let referenceDate = new Date();
+
+        if (weekDate) {
+            if (!/^\d{4}-\d{2}-\d{2}$/.test(weekDate)) {
+                return res.status(400).json({
+                    error: 'Invalid week date. Please provide a valid date.'
+                });
+            }
+
+            const [year, month, day] = weekDate.split('-').map(Number);
+            referenceDate = new Date(year, month - 1, day);
+
+            // Reject invalid calendar dates
+            if (
+                referenceDate.getFullYear() !== year ||
+                referenceDate.getMonth() !== month - 1 ||
+                referenceDate.getDate() !== day
+            ) {
+                return res.status(400).json({
+                    error: 'Invalid calendar date.'
+                });
+            }
+        }
+
+        const startOfWeek = new Date(referenceDate);
+        startOfWeek.setDate(referenceDate.getDate() - referenceDate.getDay());
         startOfWeek.setHours(0, 0, 0, 0);
 
         const endOfWeek = new Date(startOfWeek);

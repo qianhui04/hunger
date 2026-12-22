@@ -11,6 +11,7 @@ export function ResetPassword() {
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
     const [showPass, setShowPass] = useState(false);
+    const [showConfirmPass, setShowConfirmPass] = useState(false);
 
     const [isLoading, setIsLoading] = useState(false);
     const [isVerifyingCode, setIsVerifyingCode] = useState(true);
@@ -125,7 +126,7 @@ export function ResetPassword() {
                 <div className="max-w-md w-full bg-white rounded-2xl shadow-xl p-8 border border-gray-100 text-center space-y-5">
                     <div className="w-14 h-14 bg-red-50 text-red-600 rounded-full flex items-center justify-center mx-auto text-xl font-bold">⚠️</div>
                     <h2 className="text-xl font-bold text-[#212121]">Reset Link Expired</h2>
-                    <p className="text-sm text-gray-500">The authorization timeline key has elapsed. Generate another pass link to perform changes.</p>
+                    <p className="text-sm text-gray-500">Your password reset link has expired or is no longer valid. Please request a new password reset link from the login page.</p>
                     <button
                         onClick={() => navigate('/login')}
                         className="w-full bg-[#2E7D32] hover:bg-[#1B5E20] text-white py-2.5 rounded-xl text-sm font-medium transition-colors shadow-sm"
@@ -141,8 +142,8 @@ export function ResetPassword() {
         <div className="min-h-screen bg-gradient-to-br from-[#E8F5E9] via-[#F1F8E9] to-[#F5FAF5] flex items-center justify-center p-4">
             <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-8 border border-gray-100 space-y-6">
                 <div>
-                    <h2 className="text-2xl font-bold text-[#212121]">Set New Password</h2>
-                    <p className="text-sm text-gray-400 mt-1">Provide custom credentials to regain access control status parameters.</p>
+                    <h2 className="text-2xl font-bold text-[#212121]">Reset Your Password</h2>
+                    <p className="text-sm text-gray-400 mt-1"> Enter your new password below to regain access to your administrator account.</p>
                 </div>
 
                 {errorMsg && (
@@ -170,9 +171,9 @@ export function ResetPassword() {
                         label="Confirm New Password"
                         value={confirmPassword}
                         onChange={setConfirmPassword}
-                        visible={showPass}
-                        showToggle={false}
-                        placeholder="••••••••"
+                        visible={showConfirmPass}
+                        onToggle={() => setShowConfirmPass(!showConfirmPass)}
+                        placeholder="Re-enter your password"
                         labelClassName="block text-xs font-semibold text-gray-600 uppercase tracking-wider mb-2"
                         inputClassName="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-[#2E7D32] transition-all bg-[#F5FAF5]"
                         iconSize={18}

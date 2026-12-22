@@ -111,7 +111,10 @@ export function AbuseSafety() {
     const [configError, setConfigError] = useState('');
     const [configSuccess, setConfigSuccess] = useState('');
 
-    const [loading, setLoading] = useState(false);
+    const [isTicketsLoading, setIsTicketsLoading] = useState(false);
+    const [isStatisticsLoading, setIsStatisticsLoading] = useState(false);
+    const [isResolvingTicket, setIsResolvingTicket] = useState(false);
+
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -175,20 +178,118 @@ export function AbuseSafety() {
         }
     };
 
+
     const fetchTickets = async () => {
-        setLoading(true);
+        setIsTicketsLoading(true);
         setErrorMessage(null);
 
         try {
             const response = await fetch(`${API_BASE_URL}/tickets`);
-            if (!response.ok) throw new Error('Error when fetching tickets');
+            const result = await response.json();
 
-            const data = await response.json();
-            setTickets(data);
-        } catch (error: any) {
-            setErrorMessage(error.message);
+            if (!response.ok) {
+                throw new Error(
+                    getAdminErrorMessage(result.code, response.status)
+                );
+            }
+
+            setTickets(result);
+            return true;
+        } catch (error) {
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to retrieve abuse reports. Please try again.'
+            );
+            return false;
         } finally {
-            setLoading(false);
+            setIsTicketsLoading(false);
+        }
+    };
+
+    const getAdminErrorMessage = (
+        code?: string,
+        status?: number
+    ): string => {
+        const errorMessages: Record<string, string> = {
+            // Authentication and authorisation
+            SESSION_EXPIRED:
+                'Your session has expired. Please sign in again.',
+            FORBIDDEN:
+                'You do not have permission to perform this action.',
+            AUTH_VERIFICATION_FAILED:
+                'Unable to verify your access permissions. Please try again.',
+
+            // AI analysis
+            AI_SERVICE_BUSY:
+                'The AI service is currently experiencing high demand. Please try again shortly.',
+            AI_ANALYSIS_FAILED:
+                'The AI analysis could not be completed. Please try again.',
+            AI_INVALID_RESPONSE:
+                'The AI service returned an invalid response. Please try again.',
+            ANALYSIS_OUTDATED:
+                'New reports were received during the analysis. Please run the analysis again.',
+
+            // Ticket management
+            TICKET_NOT_FOUND:
+                'This abuse ticket could not be found. It may have already been removed.',
+            TICKETS_LOAD_FAILED:
+                'Unable to retrieve abuse reports. Please refresh the page and try again.',
+            TICKET_DETAILS_LOAD_FAILED:
+                'Unable to retrieve the abuse ticket details. Please try again.',
+            TICKET_REPORTS_LOAD_FAILED:
+                'Unable to retrieve the reports associated with this ticket. Please try again.',
+            STATISTICS_LOAD_FAILED:
+                'Unable to retrieve abuse report statistics. Please try again.',
+            TICKET_UPDATE_FAILED:
+                'Unable to update the abuse ticket status. Please try again.',
+
+            // AI configuration
+            CONFIG_LOAD_FAILED:
+                'Unable to load AI configuration. Please try again.',
+            CONFIG_SAVE_FAILED:
+                'Unable to save AI configuration. Please try again.',
+            INVALID_CONFIG_VALUES:
+                'The AI configuration contains invalid values.',
+            INVALID_WEIGHT_RANGE:
+                'Each AI severity weight must be between 0 and 100.',
+            INVALID_WEIGHT_TOTAL:
+                'The AI severity weights must add up to 100%.',
+            INVALID_CONFIDENCE_THRESHOLD:
+                'The confidence threshold must be between 0 and 100.',
+
+            // Validation
+            INVALID_TICKET_ID:
+                'The ticket reference is invalid. Please refresh and try again.',
+            INVALID_TICKET_STATUS:
+                'The selected ticket status is invalid.'
+        };
+
+        if (code && errorMessages[code]) {
+            return errorMessages[code];
+        }
+
+        switch (status) {
+            case 400:
+                return 'The request is invalid. Please check the information and try again.';
+            case 401:
+                return 'Your session has expired. Please sign in again.';
+            case 403:
+                return 'You do not have permission to perform this action.';
+            case 404:
+                return 'The requested information could not be found.';
+            case 409:
+                return 'This action conflicts with the current record status. Please refresh and try again.';
+            case 429:
+                return 'Too many requests have been submitted. Please wait before trying again.';
+            case 500:
+                return 'An unexpected server error occurred. Please try again.';
+            case 502:
+            case 503:
+            case 504:
+                return 'The service is temporarily unavailable. Please try again shortly.';
+            default:
+                return 'An unexpected error occurred. Please try again.';
         }
     };
 
@@ -197,15 +298,16 @@ export function AbuseSafety() {
             setIsAnalyzing(true);
             setAiActionMessage('');
 
-            // Get current Supabase access token
             const { data: { session }, error: sessionError } =
                 await supabase.auth.getSession();
 
             if (sessionError || !session?.access_token) {
-                throw new Error('Authentication session not found.');
+                setAiActionMessage(
+                    getAdminErrorMessage('SESSION_EXPIRED')
+                );
+                return;
             }
 
-            // Trigger manual AI analysis
             const response = await fetch(
                 `${API_BASE_URL}/tickets/${ticketId}/analyze`,
                 {
@@ -219,27 +321,34 @@ export function AbuseSafety() {
 
             const result = await response.json();
 
-            if (!response.ok) {
-                throw new Error(
-                    result.message || 'Failed to run AI analysis.'
+            if (!response.ok || !result.success) {
+                console.error('AI analysis failed:', {
+                    status: response.status,
+                    response: result
+                });
+
+                setAiActionMessage(
+                    getAdminErrorMessage(result.code, response.status)
                 );
+                return;
             }
 
-            // Refresh ticket data to display the latest AI results
             await fetchTickets();
 
-            setAiActionMessage('AI analysis completed successfully.');
+            const refreshed = await fetchTickets();
 
+            setAiActionMessage(
+                refreshed
+                    ? 'AI analysis completed successfully.'
+                    : 'AI analysis completed, but the ticket information could not be refreshed. Please refresh the page.'
+            );
         } catch (error) {
             console.error('Manual AI Analysis Error:', error);
 
             setAiActionMessage(
-                error instanceof Error &&
-                    error.message.includes('503')
-                    ? 'AI service is temporarily busy. Please try again shortly.'
-                    : error instanceof Error
-                        ? error.message
-                        : 'AI analysis failed. Please try again.'
+                error instanceof TypeError
+                    ? 'Unable to connect to the server. Please check your connection.'
+                    : 'An unexpected error occurred. Please try again.'
             );
 
         } finally {
@@ -247,35 +356,38 @@ export function AbuseSafety() {
         }
     };
 
+
     const handleTicketStatistics = async () => {
-        setLoading(true);
+        setIsStatisticsLoading(true);
         setErrorMessage(null);
 
         try {
             const response = await fetch(`${API_BASE_URL}/tickets/statistics`);
-            if (!response.ok) throw new Error('Error fetching ticket statistics');
+            const result = await response.json();
 
-            const data = await response.json();
-            console.log(data);
-            setTicketStatistics(data);
-        } catch (error: any) {
-            setErrorMessage(error.message);
+            if (!response.ok) {
+                throw new Error(
+                    getAdminErrorMessage(result.code, response.status)
+                );
+            }
+
+            setTicketStatistics(result);
+        } catch (error) {
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'Unable to retrieve abuse report statistics. Please try again.'
+            );
         } finally {
-            setLoading(false);
+            setIsStatisticsLoading(false);
         }
-    }
+    };
 
     const navigate = useNavigate();
 
-    const handleApplyAiSuggestion = (ticketId: string, action: string) => {
-        alert(`AI Recommendation Executed:\nProcessing target action [${action}] for ticket reference ${ticketId}.`);
-        setTickets(prev => prev.filter(t => t.id !== ticketId));
-    };
-
     const handleDismissTicket = async (ticketId: string) => {
-        alert(`Ticket ${ticketId} cleared.`);
         try {
-            setLoading(true);
+            setIsResolvingTicket(true);
             setErrorMessage(null);
 
             const response = await fetch(`${API_BASE_URL}/tickets/${ticketId}/status`, {
@@ -288,8 +400,13 @@ export function AbuseSafety() {
                 })
             });
 
-            if (!response.ok) throw new Error('Error fetching ticket statistics');
+            if (!response.ok) {
+                const result = await response.json();
 
+                throw new Error(
+                    getAdminErrorMessage(result.code, response.status)
+                );
+            }
             const data = await response.json();
 
             setTickets(prev =>
@@ -299,10 +416,16 @@ export function AbuseSafety() {
             );
 
             alert('Ticket successfully resolved.');
-        } catch (error: any) {
-            setErrorMessage(error.message);
+        } catch (error) {
+            console.error('Error resolving ticket:', error);
+
+            setErrorMessage(
+                error instanceof Error
+                    ? error.message
+                    : 'An unexpected error occurred. Please try again.'
+            );
         } finally {
-            setLoading(false);
+            setIsResolvingTicket(false);
         }
     };
 
@@ -338,7 +461,7 @@ export function AbuseSafety() {
 
                 if (!response.ok || !result.success) {
                     throw new Error(
-                        result.message || 'Failed to load AI configuration.'
+                        getAdminErrorMessage(result.code, response.status)
                     );
                 }
 
@@ -381,7 +504,7 @@ export function AbuseSafety() {
                 await supabase.auth.getSession();
 
             if (sessionError || !session?.access_token) {
-                throw new Error('Authentication session not found.');
+                throw new Error(getAdminErrorMessage('SESSION_EXPIRED'));
             }
 
             const response = await fetch(`${API_BASE_URL}/ai-config`, {
@@ -397,7 +520,7 @@ export function AbuseSafety() {
 
             if (!response.ok || !result.success) {
                 throw new Error(
-                    result.message || 'Failed to save AI configuration.'
+                    getAdminErrorMessage(result.code, response.status)
                 );
             }
 
@@ -418,7 +541,7 @@ export function AbuseSafety() {
             setConfigError(
                 error instanceof Error
                     ? error.message
-                    : 'Failed to save AI configuration.'
+                    : 'Failed to save AI configuration. Please try again.'
             );
 
         } finally {
@@ -1180,10 +1303,13 @@ export function AbuseSafety() {
 
                             <button
                                 onClick={() => handleDismissTicket(currentTicket.id)}
-                                disabled={currentTicket.ticket_status === 'resolved'}
+                                disabled={
+                                    currentTicket.ticket_status === 'resolved' ||
+                                    isResolvingTicket
+                                }
                                 className="w-full sm:w-auto px-5 py-2.5 text-sm font-semibold text-gray-600 border border-gray-200 hover:bg-gray-50 disabled:opacity-40 disabled:cursor-not-allowed rounded-lg transition-colors"
                             >
-                                Dismiss Report
+                                Resolve Ticket
                             </button>
                         </div>
 
@@ -1191,6 +1317,6 @@ export function AbuseSafety() {
                 )}
 
             </div>
-        </div>
+        </div >
     );
 }

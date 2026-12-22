@@ -27,18 +27,26 @@ export function FoodListings() {
     const fetchListings = async () => {
       setLoading(true);
       setErrorMessage(null);
+
       try {
         const response = await fetch(`${API_BASE_URL}/food-listings`);
-        if (!response.ok) throw new Error('Could not pull items from dashboard backend pipeline');
+
+        if (!response.ok) {
+          throw new Error('Failed to load food listings.');
+        }
 
         const data = await response.json();
         setListings(data);
-      } catch (error: any) {
-        setErrorMessage(error.message);
+      } catch (error) {
+        console.error('Error fetching food listings:', error);
+        setErrorMessage(
+          'Failed to load food listings. Please refresh the page and try again.'
+        );
       } finally {
         setLoading(false);
       }
     };
+
     fetchListings();
   }, []);
 
@@ -54,14 +62,14 @@ export function FoodListings() {
 
       if (!response.ok) {
         const errData = await response.json();
-        throw new Error(errData.error || 'Server rejected operational purge request');
+        throw new Error(errData.error || 'Unable to delete this food listing. Please try again.');
       }
 
       setListings((prevListings) => prevListings.filter((listing) => listing.id !== id));
-      alert("Listing successfully deleted from the database.");
+      alert("Food Listing deleted successfully.");
     } catch (err: any) {
       console.error("Critical failure during listing deletion routine:", err);
-      alert(`Could not delete listing: ${err.message || "Database execution failure."}`);
+      alert('Failed to delete this food listing. Please try again.');
     }
   };
 
@@ -75,12 +83,12 @@ export function FoodListings() {
       const pickup_end_timestamp = new Date(pickup_end).getTime();
 
       if (Date.now() >= pickup_end_timestamp) {
-        alert("⚠️ This listing cannot be unhidden because the pickup period has ended.");
+        alert("This listing can no longer be made available because its collection time has ended.");
         return;
       }
 
       if (paxRemaining <= 0) {
-        alert("⚠️ This listing cannot be unhidden because all portions have been claimed.");
+        alert("This listing can no longer be made available because all portions have been claimed.");
         return;
       }
     }
@@ -96,13 +104,18 @@ export function FoodListings() {
         const result = await response.json();
 
         if (!response.ok) {
-          throw new Error(result.error || 'Visibility update rejected by server.');
+          throw new Error(result.error || 'Failed to update this listing’s availability. Please try again.');
         }
 
         setListings(prev => prev.map(item => item.id === id ? { ...item, status: newStatus } : item));
-        alert(`Listing successfully marked as ${newStatus}!`);
+        alert(
+          newStatus === 'available'
+            ? 'Food listing is now available.'
+            : 'Food listing is now unavailable.'
+        );
       } catch (error: any) {
-        alert(`Could not update database: ${error.message}`);
+        console.error('Error updating food listing:', error);
+        alert('Failed to update this food listing. Please try again.');
       }
     }
   };
@@ -136,7 +149,7 @@ export function FoodListings() {
       {errorMessage && (
         <div className="p-4 bg-red-50 text-red-700 rounded-lg text-sm flex items-center gap-2">
           <AlertCircle size={18} />
-          <span>Backend pipeline connection error: {errorMessage}</span>
+          <span>{errorMessage}</span>
         </div>
       )}
 

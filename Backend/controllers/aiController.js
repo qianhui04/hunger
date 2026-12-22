@@ -51,6 +51,7 @@ exports.handleNewAbuseReport = async (req, res) => {
 };
 
 
+
 exports.handleManualAnalysis = async (req, res) => {
     try {
         const { ticketId } = req.params;
@@ -58,21 +59,21 @@ exports.handleManualAnalysis = async (req, res) => {
         if (!ticketId) {
             return res.status(400).json({
                 success: false,
+                code: 'TICKET_ID_REQUIRED',
                 message: 'Ticket ID is required.'
             });
         }
 
-        // Verify that the Master Ticket exists
         const ticket = await AIModel.getMasterTicketById(ticketId);
 
         if (!ticket) {
             return res.status(404).json({
                 success: false,
-                message: 'Master Ticket not found.'
+                code: 'TICKET_NOT_FOUND',
+                message: 'The abuse report could not be found.'
             });
         }
 
-        // Run the existing AI analysis service
         const result = await AIService.analyzeMasterTicket(ticketId);
 
         return res.status(200).json({
@@ -85,9 +86,79 @@ exports.handleManualAnalysis = async (req, res) => {
     } catch (error) {
         console.error('Manual AI Analysis Error:', error);
 
+        const errorMessage = error.message || '';
+        const upstreamStatus = Number(error.status || error.code);
+
+        // Ticket or listing-related errors
+        if (errorMessage.includes('Master Ticket not found')) {
+            return res.status(404).json({
+                success: false,
+                code: 'TICKET_NOT_FOUND',
+                message: 'The abuse report could not be found.'
+            });
+        }
+
+        if (errorMessage.includes('Food Listing not found')) {
+            return res.status(404).json({
+                success: false,
+                code: 'LISTING_NOT_FOUND',
+                message: 'The reported food listing could not be found. It may have been removed.'
+            });
+        }
+
+        if (errorMessage.includes('No reports found')) {
+            return res.status(404).json({
+                success: false,
+                code: 'REPORTS_NOT_FOUND',
+                message: 'No abuse reports are available for this ticket.'
+            });
+        }
+
+        // Reports changed while analysis was running
+        if (
+            errorMessage.includes('New reports arrived') ||
+            errorMessage.includes('AI analysis is outdated')
+        ) {
+            return res.status(409).json({
+                success: false,
+                code: 'ANALYSIS_OUTDATED',
+                message: 'New reports were received during the analysis. Please run the analysis again to include the latest reports.'
+            });
+        }
+
+        // Temporary Gemini service errors
+        if (
+            [429, 500, 502, 503, 504].includes(upstreamStatus) ||
+            /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(errorMessage)
+        ) {
+            return res.status(503).json({
+                success: false,
+                code: 'AI_SERVICE_BUSY',
+                message: 'The AI service is temporarily unavailable.'
+            });
+        }
+
+        // Invalid AI-generated response
+        if (
+            errorMessage.includes('invalid JSON response') ||
+            errorMessage.includes('Invalid AI') ||
+            errorMessage.includes('Invalid AI factor scores') ||
+            errorMessage.includes('Invalid AI behavioural tag') ||
+            errorMessage.includes('Invalid AI analysis structure') ||
+            errorMessage.includes('Invalid AI confidence')
+        ) {
+            return res.status(502).json({
+                success: false,
+                code: 'AI_INVALID_RESPONSE',
+                message: 'The AI service returned an invalid analysis result. Please run the analysis again.'
+            });
+        }
+
+        // Unexpected server or database errors
         return res.status(500).json({
             success: false,
-            message: error.message || 'Manual AI analysis failed.'
+            code: 'INTERNAL_SERVER_ERROR',
+            message: 'The AI analysis could not be completed due to a server error.'
         });
     }
 };

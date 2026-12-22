@@ -16,7 +16,8 @@ interface AdminRequest {
     id: string;
     name: string;
     email: string;
-    role: 'admin';
+    role: 'admin' | 'super_admin';
+    status: 'pending' | 'rejected';
     created_at: string;
 }
 
@@ -24,22 +25,36 @@ export default function AdminApproval() {
     // State initialization utilizing our hardcoded array
     const [requests, setRequests] = useState<AdminRequest[]>([]);
     const [processingId, setProcessingId] = useState<string | null>(null);
-    const [processingDecision, setProcessingDecision] = useState<
-        'approved' | 'rejected' | null
-    >(null);
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
+    const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>('pending');
+    const [openRoleMenuId, setOpenRoleMenuId] = useState<string | null>(null);
+    const [processingAction, setProcessingAction] = useState<
+        'approved' | 'rejected' | 'reopened' | null
+    >(null);
 
     const handleDecision = async (
         id: string,
         name: string,
-        decision: 'approved' | 'rejected'
+        decision: 'approved' | 'rejected',
+        role: 'admin' | 'super_admin' = 'admin'
     ) => {
         if (processingId) return;
 
+        if (
+            decision === 'approved' &&
+            role === 'super_admin' &&
+            !window.confirm(
+                `Are you sure you want to approve ${name} as a Super Admin?`
+            )
+        ) {
+            return;
+        }
+
         setProcessingId(id);
-        setProcessingDecision(decision);
+        setProcessingAction(decision);
         setNotification(null);
+        setOpenRoleMenuId(null);
 
         try {
             const { data: sessionData, error: sessionError } =
@@ -61,24 +76,27 @@ export default function AdminApproval() {
                         'Content-Type': 'application/json',
                         Authorization: `Bearer ${accessToken}`
                     },
-                    body: JSON.stringify({ decision })
+                    body: JSON.stringify({ decision, role })
                 }
             );
 
             const result = await response.json();
 
             if (!response.ok) {
-                throw new Error(result.error || 'Unable to process request. Please try again.');
+                throw new Error(
+                    result.error || 'Unable to process request. Please try again.'
+                );
             }
 
-            // The decision was saved, even if email delivery failed.
-            setRequests(prev => prev.filter(req => req.id !== id));
+            setRequests(prev =>
+                prev.filter(req => req.id !== id)
+            );
 
             setNotification({
                 type: result.emailSent ? 'success' : 'error',
                 message: result.emailSent
-                    ? `${name}'s request has been ${decision}. Notification email sent successfully.`
-                    : `${name}'s request has been ${decision}, but the notification email could not be sent.`
+                    ? `${name}'s application has been ${decision} as ${role === 'super_admin' && decision === 'approved' ? 'Super Admin' : 'Admin'}. Notification email sent successfully.`
+                    : `${name}'s application has been ${decision}, but the notification email could not be sent.`
             });
 
         } catch (error) {
@@ -93,7 +111,73 @@ export default function AdminApproval() {
 
         } finally {
             setProcessingId(null);
-            setProcessingDecision(null);
+            setProcessingAction(null);
+        }
+    };
+
+    const handleReopen = async (id: string, name: string) => {
+        if (processingId) return;
+
+        setProcessingId(id);
+        setProcessingAction('reopened');
+        setNotification(null);
+
+        try {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error('Your session has expired. Please sign in again.');
+            }
+
+            const response = await fetch(
+                `${import.meta.env.VITE_API_BASE_URL}/admin-approval/${id}/reopen`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Unable to reopen application.');
+            }
+
+            setRequests(prev =>
+                prev.map(req =>
+                    req.id === id
+                        ? { ...req, status: 'pending' }
+                        : req
+                )
+            );
+
+            setNotification({
+                type: 'success',
+                message: `${name}'s application has been reopened and moved back to Pending.`
+            });
+
+            setActiveTab('pending');
+
+        } catch (error) {
+            console.error('Error reopening application:', error);
+
+            setNotification({
+                type: 'error',
+                message: error instanceof Error
+                    ? error.message
+                    : `Failed to reopen ${name}'s application.`
+            });
+
+        } finally {
+            setProcessingId(null);
+            setProcessingAction(null);
         }
     };
 
@@ -120,10 +204,13 @@ export default function AdminApproval() {
     // Client Side Filter Utility Component
     const filteredRequests = useMemo(() => {
         return requests.filter(req =>
-            req.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-            req.email.toLowerCase().includes(searchTerm.toLowerCase())
+            req.status === activeTab &&
+            (
+                req.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+                req.email.toLowerCase().includes(searchTerm.toLowerCase())
+            )
         );
-    }, [requests, searchTerm]);
+    }, [requests, searchTerm, activeTab]);
 
     return (
         <div className="p-6 max-w-6xl mx-auto space-y-6 font-sans antialiased text-gray-800">
@@ -168,6 +255,28 @@ export default function AdminApproval() {
                 </div>
             </div>
 
+            <div className="flex items-center gap-3 border-b border-gray-200">
+                <button
+                    onClick={() => setActiveTab('pending')}
+                    className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'pending'
+                        ? 'border-green-700 text-green-700'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Pending ({requests.filter(req => req.status === 'pending').length})
+                </button>
+
+                <button
+                    onClick={() => setActiveTab('rejected')}
+                    className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'rejected'
+                        ? 'border-green-700 text-green-700'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Rejected ({requests.filter(req => req.status === 'rejected').length})
+                </button>
+            </div>
+
             {/* FR-70 Notification Display Banner */}
             {notification && (
                 <div className={`p-4 rounded-xl border flex items-start gap-3 text-sm transition-all animate-fade-in ${notification.type === 'success'
@@ -197,7 +306,7 @@ export default function AdminApproval() {
                     {filteredRequests.map((req) => (
                         <div
                             key={req.id}
-                            className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between relative overflow-hidden"
+                            className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between relative"
                         >
                             <div>
                                 {/* Upper Badge & Identity Rows */}
@@ -220,27 +329,72 @@ export default function AdminApproval() {
                                 </div>
 
                                 <div className="flex items-center gap-2">
-                                    {/* Reject Request Action Button Element */}
-                                    <button
-                                        onClick={() => handleDecision(req.id, req.name, 'rejected')}
-                                        disabled={processingId === req.id}
-                                        className="flex items-center gap-1.5 text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 disabled:opacity-40 px-3.5 py-2 rounded-xl transition-all cursor-pointer border border-rose-100 active:scale-95"
-                                    >
-                                        {processingId === req.id && processingDecision === 'rejected'
-                                            ? 'Rejecting...'
-                                            : 'Reject'}
-                                    </button>
+                                    {req.status === 'pending' ? (
+                                        <>
+                                            <button
+                                                onClick={() => handleDecision(req.id, req.name, 'rejected')}
+                                                disabled={processingId === req.id}
+                                                className="px-3 py-1.5 text-xs font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                {processingId === req.id && processingAction === 'rejected'
+                                                    ? 'Rejecting...'
+                                                    : 'Reject'}
+                                            </button>
 
-                                    {/* Approve Request Action Button Element */}
-                                    <button
-                                        onClick={() => handleDecision(req.id, req.name, 'approved')}
-                                        disabled={processingId === req.id}
-                                        className="flex items-center gap-1.5 text-xs font-bold text-white bg-[#2E7D32] hover:bg-[#1B5E20] disabled:bg-gray-400 px-4 py-2 rounded-xl transition-all shadow-sm shadow-emerald-700/10 cursor-pointer active:scale-95"
-                                    >
-                                        {processingId === req.id && processingDecision === 'approved'
-                                            ? 'Approving...'
-                                            : 'Approve'}
-                                    </button>
+                                            <div className="relative flex">
+                                                <button
+                                                    onClick={() => handleDecision(req.id, req.name, 'approved', 'admin')}
+                                                    disabled={processingId === req.id}
+                                                    className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 rounded-l-lg hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                >
+                                                    {processingId === req.id && processingAction === 'approved'
+                                                        ? 'Approving...'
+                                                        : 'Approve as Admin'}
+                                                </button>
+
+                                                <button
+                                                    onClick={() =>
+                                                        setOpenRoleMenuId(
+                                                            openRoleMenuId === req.id ? null : req.id
+                                                        )
+                                                    }
+                                                    disabled={processingId === req.id}
+                                                    className="px-2 py-1.5 text-white bg-green-800 border-l border-green-600 rounded-r-lg hover:bg-green-900 disabled:opacity-50"
+                                                    aria-label="More approval options"
+                                                >
+                                                    ▼
+                                                </button>
+
+                                                {openRoleMenuId === req.id && (
+                                                    <div className="absolute right-0 top-full mt-2 z-50 w-56 bg-white border border-gray-200 rounded-lg shadow-lg">
+                                                        <button
+                                                            onClick={() =>
+                                                                handleDecision(
+                                                                    req.id,
+                                                                    req.name,
+                                                                    'approved',
+                                                                    'super_admin'
+                                                                )
+                                                            }
+                                                            className="w-full px-3 py-2.5 text-left text-xs font-medium text-gray-700 hover:bg-green-50 whitespace-nowrap rounded-lg"
+                                                        >
+                                                            Approve as Super Admin
+                                                        </button>
+                                                    </div>
+                                                )}
+                                            </div>
+                                        </>
+                                    ) : (
+                                        <button
+                                            onClick={() => handleReopen(req.id, req.name)}
+                                            disabled={processingId === req.id}
+                                            className="px-3 py-1.5 text-xs font-semibold text-green-700 border border-green-200 rounded-lg hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                        >
+                                            {processingId === req.id && processingAction === 'reopened'
+                                                ? 'Reopening...'
+                                                : 'Reopen Application'}
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
