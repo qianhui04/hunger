@@ -370,8 +370,12 @@ export function Dashboard() {
   const fetchDashboardMetrics = async () => {
     setError(null);
     try {
+      const apiBaseUrl = (
+        import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+      ).replace(/\/$/, '');
+
       const response = await fetch(
-        `http://localhost:5000/api/dashboard-metrics?weekDate=${selectedWeekDate}`
+        `${apiBaseUrl}/api/dashboard-metrics?weekDate=${selectedWeekDate}`
       );
       if (!response.ok) throw new Error('Dashboard data could not be loaded.');
 

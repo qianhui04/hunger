@@ -275,8 +275,11 @@ export function LocationActivity() {
     async function fetchBackendAnalytics() {
       try {
         setIsLoadingData(true);
-        const response = await fetch("http://localhost:5000/api/locations/analytics");
-        if (!response.ok) throw new Error("API Channel error connection exception");
+        const apiBaseUrl = (
+          import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+        ).replace(/\/$/, '');
+
+        const response = await fetch(`${apiBaseUrl}/api/locations/analytics`); if (!response.ok) throw new Error("API Channel error connection exception");
 
         const payload = await response.json();
         setLocationData(payload.locations);
