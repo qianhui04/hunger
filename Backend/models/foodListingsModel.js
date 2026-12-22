@@ -9,11 +9,12 @@ class FoodListingModel {
         const { data, error } = await supabase
             .from('food_listings')
             .select(`
-                *,
-                users (
-                    name
-                )
-            `)
+            *,
+            users (
+                name
+            )
+        `)
+            .is('deleted_at', null)
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -119,12 +120,25 @@ class FoodListingModel {
     }
 
     static async delete(id) {
-        const { error } = await supabase
+        const { data, error } = await supabase
             .from('food_listings')
-            .delete()
-            .eq('id', id);
+            .update({
+                status: 'not_available',
+                deleted_at: new Date().toISOString()
+            })
+            .eq('id', id)
+            .is('deleted_at', null)
+            .select('id')
+            .maybeSingle();
 
         if (error) throw error;
+
+        if (!data) {
+            throw new Error(
+                'Food listing not found or has already been deleted.'
+            );
+        }
+
         return true;
     }
 }
