@@ -1,6 +1,6 @@
 const express = require('express');
 const router = express.Router();
-const abuseSafetyController = require('../controllers/AbuseSafetyController');
+const abuseSafetyController = require('../controllers/abuseSafetyController');
 const {
     validateTicketId,
     validateTicketStatus
