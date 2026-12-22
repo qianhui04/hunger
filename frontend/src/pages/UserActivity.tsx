@@ -196,7 +196,7 @@ export function UserActivity() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/restrict-user`, {
+      const response = await fetch(`${API_BASE_URL}/api/restrict-user`, {
         method: "PATCH",
         headers: {
           "Content-Type": 'application/json',
