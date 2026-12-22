@@ -1,19 +1,34 @@
-// controllers/foodController.js
+
 const FoodListingModel = require('../models/foodListingsModel');
 
+// Standardized error response
+const handleError = (res, error, fallbackMessage, statusCode = 500) => {
+    console.error(fallbackMessage, error);
+
+    return res.status(statusCode).json({
+        success: false,
+        error: error?.message || fallbackMessage
+    });
+};
+
+// Get all food listings
 exports.getAllListings = async (req, res) => {
     try {
         const listings = await FoodListingModel.getAll();
+
         return res.status(200).json(listings);
+
     } catch (error) {
-        console.error("Error fetching listings:", error);
-        return res.status(500).json({ error: "Failed to retrieve food listings records." });
+        return handleError(
+            res,
+            error,
+            "Failed to retrieve food listings records."
+        );
     }
 };
 
+// Get food listing by ID
 exports.getListingById = async (req, res) => {
-    const startTime = Date.now();
-
     try {
         const { id } = req.params;
 
@@ -21,6 +36,7 @@ exports.getListingById = async (req, res) => {
 
         if (!listing) {
             return res.status(404).json({
+                success: false,
                 error: "Food listing not found."
             });
         }
@@ -28,14 +44,15 @@ exports.getListingById = async (req, res) => {
         return res.status(200).json(listing);
 
     } catch (error) {
-        console.error("Error fetching listing by ID:", error);
-
-        return res.status(500).json({
-            error: "Failed to retrieve food listing."
-        });
+        return handleError(
+            res,
+            error,
+            "Failed to retrieve food listing."
+        );
     }
 };
 
+// Update food listing visibility
 exports.updateStatus = async (req, res) => {
     try {
         const { id } = req.params;
@@ -43,6 +60,7 @@ exports.updateStatus = async (req, res) => {
 
         if (!status) {
             return res.status(400).json({
+                success: false,
                 error: "Missing updated status field in request body."
             });
         }
@@ -51,6 +69,7 @@ exports.updateStatus = async (req, res) => {
 
         if (!['available', 'not_available'].includes(targetStatus)) {
             return res.status(400).json({
+                success: false,
                 error: "Invalid listing status."
             });
         }
@@ -62,6 +81,7 @@ exports.updateStatus = async (req, res) => {
 
             if (!listing) {
                 return res.status(404).json({
+                    success: false,
                     error: "Food listing not found."
                 });
             }
@@ -70,46 +90,45 @@ exports.updateStatus = async (req, res) => {
                 new Date(listing.pickup_end).getTime();
 
             const currentTime = Date.now();
-
             const paxRemaining = listing.pax_remaining;
 
             if (pickupEndTime <= currentTime) {
                 return res.status(403).json({
+                    success: false,
                     error: "This listing cannot be unhidden because the pickup period has ended."
                 });
             }
 
             if (paxRemaining <= 0) {
                 return res.status(403).json({
+                    success: false,
                     error: "This listing cannot be unhidden because all portions have been claimed."
                 });
             }
         }
 
         // Apply status change
-        const data =
-            await FoodListingModel.updateStatus(
-                id,
-                targetStatus
-            );
+        const data = await FoodListingModel.updateStatus(
+            id,
+            targetStatus
+        );
 
         return res.status(200).json({
+            success: true,
             message: "Listing visibility updated successfully.",
             data
         });
 
     } catch (error) {
-        console.error(
-            "Failed to update listing status:",
-            error
+        return handleError(
+            res,
+            error,
+            "Failed to update listing status."
         );
-
-        return res.status(500).json({
-            error: "Failed to update listing status."
-        });
     }
 };
 
+// Suspend food listing
 exports.suspendListing = async (req, res) => {
     try {
         const { id } = req.params;
@@ -117,6 +136,7 @@ exports.suspendListing = async (req, res) => {
         const data = await FoodListingModel.suspendListing(id);
 
         return res.status(200).json({
+            success: true,
             message: "Food listing suspended successfully.",
             data
         });
@@ -124,16 +144,35 @@ exports.suspendListing = async (req, res) => {
     } catch (error) {
         console.error("Failed to suspend listing:", error);
 
+        const errorMessage =
+            error?.message || "Failed to suspend listing.";
+
+        // Known business-rule failures
+        if (errorMessage.includes("No unresolved abuse ticket found")) {
+            return res.status(400).json({
+                success: false,
+                error: "Unable to suspend this listing because no unresolved abuse ticket was found.",
+                suggestion: "Please raise an abuse report ticket if you wish to proceed with suspension."
+            });
+        }
+
+        if (errorMessage.includes("Listing not found or already suspended")) {
+            return res.status(400).json({
+                success: false,
+                error: errorMessage,
+                suggestion: "Please check the listing status before trying again."
+            });
+        }
+
+        // Unexpected database/server errors
         return res.status(500).json({
-            error: "Failed to suspend listing.",
-            details: error.message,
-            code: error.code,
-            hint: error.hint,
-            detailsFromDatabase: error.details
+            success: false,
+            error: "An unexpected error occurred while suspending this listing. Please try again later."
         });
     }
 };
 
+// Get claims for a food listing
 exports.getClaimsByListingId = async (req, res) => {
     try {
         const { id } = req.params;
@@ -142,27 +181,37 @@ exports.getClaimsByListingId = async (req, res) => {
             await FoodListingModel.getClaimsByListingId(id);
 
         return res.status(200).json({
+            success: true,
             claims,
             totalClaims: claims.length
         });
 
     } catch (error) {
-        console.error("Error fetching listing claims:", error);
-
-        return res.status(500).json({
-            error: "Failed to retrieve listing claims."
-        });
+        return handleError(
+            res,
+            error,
+            "Failed to retrieve listing claims."
+        );
     }
 };
 
+// Delete food listing
 exports.deleteListing = async (req, res) => {
     try {
         const { id } = req.params;
+
         await FoodListingModel.delete(id);
 
-        return res.status(200).json({ message: "Listing permanently expunged from the system database." });
+        return res.status(200).json({
+            success: true,
+            message: "Listing permanently expunged from the system database."
+        });
+
     } catch (error) {
-        console.error("Critical failure during deletion routine:", error);
-        return res.status(500).json({ error: "Could not safely process deletion event." });
+        return handleError(
+            res,
+            error,
+            "Could not safely process deletion event."
+        );
     }
 };

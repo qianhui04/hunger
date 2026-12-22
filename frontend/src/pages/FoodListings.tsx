@@ -30,18 +30,25 @@ export function FoodListings() {
 
       try {
         const response = await fetch(`${API_BASE_URL}/api/food-listings`);
+        const data = await response.json();
 
         if (!response.ok) {
-          throw new Error('Failed to load food listings.');
+          throw new Error(
+            data.error || 'Unable to retrieve food listings.'
+          );
         }
 
-        const data = await response.json();
         setListings(data);
+
       } catch (error) {
         console.error('Error fetching food listings:', error);
-        setErrorMessage(
-          'Failed to load food listings. Please refresh the page and try again.'
-        );
+
+        const message = error instanceof Error
+          ? error.message
+          : 'Unable to retrieve food listings.';
+
+        setErrorMessage(message);
+
       } finally {
         setLoading(false);
       }
@@ -51,72 +58,122 @@ export function FoodListings() {
   }, []);
 
   const handleRemoveListing = async (id: string) => {
-    if (!window.confirm("Are you sure you want to permanently delete this food listing? This action cannot be undone.")) {
+    if (!window.confirm(
+      "Are you sure you want to permanently delete this food listing? This action cannot be undone."
+    )) {
       return;
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}`, {
-        method: 'DELETE',
-      });
+      const response = await fetch(
+        `${API_BASE_URL}/api/food-listings/${id}`,
+        { method: 'DELETE' }
+      );
+
+      const result = await response.json();
 
       if (!response.ok) {
-        const errData = await response.json();
-        throw new Error(errData.error || 'Unable to delete this food listing. Please try again.');
+        throw new Error(
+          result.error || 'Unable to delete this food listing.'
+        );
       }
 
-      setListings((prevListings) => prevListings.filter((listing) => listing.id !== id));
-      alert("Food Listing deleted successfully.");
-    } catch (err: any) {
-      console.error("Critical failure during listing deletion routine:", err);
-      alert('Failed to delete this food listing. Please try again.');
+      setListings((prevListings) =>
+        prevListings.filter((listing) => listing.id !== id)
+      );
+
+      alert(result.message || 'Food listing deleted successfully.');
+
+    } catch (error) {
+      console.error('Error deleting food listing:', error);
+
+      const message = error instanceof Error
+        ? error.message
+        : 'Unable to delete this food listing.';
+
+      alert(message);
     }
   };
 
-  const handleHideListing = async (id: string, currentStatus: string, pickup_end: string, pax_remaining: number) => {
+  const handleHideListing = async (
+    id: string,
+    currentStatus: string,
+    pickup_end: string,
+    pax_remaining: number
+  ) => {
     const cleanStatus = currentStatus?.trim();
-    const newStatus = cleanStatus === 'not_available' ? 'available' : 'not_available';
-    const actionWord = newStatus === 'not_available' ? 'hide' : 'unhide';
+
+    const newStatus =
+      cleanStatus === 'not_available' ? 'available' : 'not_available';
+
+    const actionWord =
+      newStatus === 'not_available' ? 'hide' : 'unhide';
 
     if (newStatus === 'available') {
-      const paxRemaining = pax_remaining;
-      const pickup_end_timestamp = new Date(pickup_end).getTime();
+      const pickupEndTimestamp = new Date(pickup_end).getTime();
 
-      if (Date.now() >= pickup_end_timestamp) {
-        alert("This listing can no longer be made available because its collection time has ended.");
+      if (Date.now() >= pickupEndTimestamp) {
+        alert(
+          "This listing can no longer be made available because its collection time has ended."
+        );
         return;
       }
 
-      if (paxRemaining <= 0) {
-        alert("This listing can no longer be made available because all portions have been claimed.");
+      if (pax_remaining <= 0) {
+        alert(
+          "This listing can no longer be made available because all portions have been claimed."
+        );
         return;
       }
     }
 
-    if (window.confirm(`Are you absolutely sure you want to ${actionWord} this listing?`)) {
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}/status`, {
+    if (!window.confirm(
+      `Are you absolutely sure you want to ${actionWord} this listing?`
+    )) {
+      return;
+    }
+
+    try {
+      const response = await fetch(
+        `${API_BASE_URL}/api/food-listings/${id}/status`,
+        {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: newStatus }),
-        });
-
-        const result = await response.json();
-
-        if (!response.ok) {
-          throw new Error(result.error || 'Failed to update this listing’s availability. Please try again.');
         }
+      );
 
-        setListings(prev => prev.map(item => item.id === id ? { ...item, status: newStatus } : item));
-        alert(
-          newStatus === 'available'
-            ? 'Food listing is now available.'
-            : 'Food listing is now unavailable.'
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          result.error || 'Unable to update this listing’s availability.'
         );
-      } catch (error: any) {
-        console.error('Error updating food listing:', error);
-        alert('Failed to update this food listing. Please try again.');
       }
+
+      setListings((prev) =>
+        prev.map((item) =>
+          item.id === id
+            ? { ...item, status: newStatus }
+            : item
+        )
+      );
+
+      alert(
+        result.message ||
+        (newStatus === 'available'
+          ? 'Food listing is now available.'
+          : 'Food listing is now unavailable.')
+      );
+
+    } catch (error) {
+      console.error('Error updating food listing:', error);
+
+      const message = error instanceof Error
+        ? error.message
+        : 'Unable to update this food listing.';
+
+      alert(message);
     }
   };
 
