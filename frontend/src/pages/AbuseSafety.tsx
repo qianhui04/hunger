@@ -83,7 +83,7 @@ interface TicketStatistics {
 }
 
 const apiBaseUrl = (
-    import.meta.env.VITE_apiBaseUrl || 'http://localhost:5000'
+    import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 ).replace(/\/$/, '');
 
 export function AbuseSafety() {

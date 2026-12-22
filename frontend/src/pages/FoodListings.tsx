@@ -29,7 +29,7 @@ export function FoodListings() {
       setErrorMessage(null);
 
       try {
-        const response = await fetch(`${API_BASE_URL}/food-listings`);
+        const response = await fetch(`${API_BASE_URL}/api/food-listings`);
 
         if (!response.ok) {
           throw new Error('Failed to load food listings.');
@@ -56,7 +56,7 @@ export function FoodListings() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/food-listings/${id}`, {
+      const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}`, {
         method: 'DELETE',
       });
 
@@ -95,7 +95,7 @@ export function FoodListings() {
 
     if (window.confirm(`Are you absolutely sure you want to ${actionWord} this listing?`)) {
       try {
-        const response = await fetch(`${API_BASE_URL}/food-listings/${id}/status`, {
+        const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}/status`, {
           method: 'PATCH',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ status: newStatus }),
