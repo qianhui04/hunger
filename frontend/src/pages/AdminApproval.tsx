@@ -68,8 +68,12 @@ export default function AdminApproval() {
                 throw new Error('Your session has expired. Please sign in again.');
             }
 
+            const apiBaseUrl = (
+                import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+            ).replace(/\/$/, '');
+
             const response = await fetch(
-                `${import.meta.env.VITE_API_BASE_URL}/admin-approval/${id}/decision`,
+                `${apiBaseUrl}/api/admin-approval/${id}/decision`,
                 {
                     method: 'POST',
                     headers: {
@@ -116,6 +120,10 @@ export default function AdminApproval() {
     };
 
     const handleReopen = async (id: string, name: string) => {
+        const apiBaseUrl = (
+            import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+        ).replace(/\/$/, '');
+
         if (processingId) return;
 
         setProcessingId(id);
@@ -135,7 +143,7 @@ export default function AdminApproval() {
             }
 
             const response = await fetch(
-                `${import.meta.env.VITE_API_BASE_URL}/admin-approval/${id}/reopen`,
+                `${apiBaseUrl}/api/admin-approval/${id}/reopen`,
                 {
                     method: 'POST',
                     headers: {
