@@ -4,7 +4,6 @@ import {
     ArrowLeft, MapPin, ExternalLink, Calendar, Clock, Users, Pencil, Ban, Flag, Loader2, Utensils, Image as ImageIcon, UserRound, Mail, Phone, GraduationCap, ShieldCheck, CalendarPlus, FileText,
     IdCard, Lock
 } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
 import { formatDate, formatDateTime, formatTime } from '../utils/dateFormatter';
 import { StatusBadge, type StatusVariant } from '../components/StatusBadge';
 import Button from '@/components/ui/button';
@@ -95,7 +94,7 @@ export function FoodListingDetails() {
             try {
                 const startTime = performance.now();
 
-                const response = await fetch(`${API_BASE_URL}/food-listings/${id}`);
+                const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}`);
 
                 const result = await response.json();
 
@@ -137,7 +136,7 @@ export function FoodListingDetails() {
         setClosing(true);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/food-listings/${id}/status`, {
+            const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}/status`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'not_available' }),
@@ -173,7 +172,7 @@ export function FoodListingDetails() {
 
         try {
             const response = await fetch(
-                `${API_BASE_URL}/food-listings/${id}/suspend`,
+                `${API_BASE_URL}/api/food-listings/${id}/suspend`,
                 {
                     method: 'PATCH',
                 }
