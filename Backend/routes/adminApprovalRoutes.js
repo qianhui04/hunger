@@ -4,6 +4,11 @@ const router = express.Router();
 const adminApprovalController =
     require('../controllers/adminApprovalController');
 
+router.get(
+    '/admin-approval/applications',
+    adminApprovalController.getAdminApplications
+);
+
 router.post(
     '/admin-approval/:id/decision',
     adminApprovalController.updateAdminRequestDecision

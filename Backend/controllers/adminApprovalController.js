@@ -345,3 +345,32 @@ exports.createSuperAdmin = async (req, res) => {
         });
     }
 };
+
+// Retrieve all admin applications.
+exports.getAdminApplications = async (req, res) => {
+    try {
+        const auth = await verifySuperAdmin(req);
+
+        if (auth.error) {
+            return res.status(auth.status).json({
+                error: auth.error
+            });
+        }
+
+        const { data, error } =
+            await AdminApprovalModel.getAdminApplications();
+
+        if (error) throw error;
+
+        return res.status(200).json({
+            applications: data ?? []
+        });
+
+    } catch (error) {
+        console.error('Get admin applications error:', error);
+
+        return res.status(500).json({
+            error: 'Unable to retrieve admin applications.'
+        });
+    }
+};

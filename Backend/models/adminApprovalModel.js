@@ -71,3 +71,12 @@ exports.createSuperAdminProfile = async ({
         .select('id, email, name, student_id, role, status, created_at')
         .single();
 };
+
+// Retrieve all admin applications and accounts.
+exports.getAdminApplications = async () => {
+    return await supabase
+        .from('admin_profiles')
+        .select('id, name, email, role, status, created_at, student_id')
+        .in('status', ['pending', 'approved', 'rejected'])
+        .order('created_at', { ascending: false });
+};

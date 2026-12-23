@@ -18,7 +18,7 @@ interface AdminRequest {
     name: string;
     email: string;
     role: 'admin' | 'super_admin';
-    status: 'pending' | 'rejected';
+    status: 'pending' | 'approved' | 'rejected';
     created_at: string;
 }
 
@@ -28,8 +28,7 @@ export default function AdminApproval() {
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
-    const [activeTab, setActiveTab] = useState<'pending' | 'rejected'>('pending');
-    const [openRoleMenuId, setOpenRoleMenuId] = useState<string | null>(null);
+    const [activeTab, setActiveTab] = useState<'pending' | 'approved' | 'rejected'>('pending'); const [openRoleMenuId, setOpenRoleMenuId] = useState<string | null>(null);
     const [processingAction, setProcessingAction] = useState<
         'approved' | 'rejected' | 'reopened' | null
     >(null);
@@ -103,7 +102,15 @@ export default function AdminApproval() {
             }
 
             setRequests(prev =>
-                prev.filter(req => req.id !== id)
+                prev.map(req =>
+                    req.id === id
+                        ? {
+                            ...req,
+                            status: decision,
+                            role: decision === 'approved' ? role : 'admin'
+                        }
+                        : req
+                )
             );
 
             setNotification({
@@ -272,23 +279,54 @@ export default function AdminApproval() {
     };
 
     useEffect(() => {
-        const pendingApproval = async () => {
-            const { data, error } = await supabase
-                .from('admin_profiles')
-                .select('*')
-                .eq('status', 'pending');
+        const fetchApplications = async () => {
+            try {
+                const { data: sessionData, error: sessionError } =
+                    await supabase.auth.getSession();
 
-            if (error) {
-                console.error("Error fetching pending approvals:", error);
-                return;
+                if (sessionError) throw sessionError;
+
+                const accessToken = sessionData.session?.access_token;
+
+                if (!accessToken) {
+                    throw new Error('Your session has expired. Please sign in again.');
+                }
+
+                const apiBaseUrl = (
+                    import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+                ).replace(/\/$/, '');
+
+                const response = await fetch(
+                    `${apiBaseUrl}/api/admin-approval/applications`,
+                    {
+                        headers: {
+                            Authorization: `Bearer ${accessToken}`
+                        }
+                    }
+                );
+
+                const result = await response.json();
+
+                if (!response.ok) {
+                    throw new Error(
+                        result.error || 'Unable to retrieve admin applications.'
+                    );
+                }
+
+                setRequests(result.applications ?? []);
+            } catch (error) {
+                console.error('Error fetching admin applications:', error);
+
+                setNotification({
+                    type: 'error',
+                    message: error instanceof Error
+                        ? error.message
+                        : 'Unable to retrieve admin applications.'
+                });
             }
-
-            console.log(data);
-            setRequests(data ?? []);
         };
 
-        pendingApproval();
-
+        fetchApplications();
     }, []);
 
     // Client Side Filter Utility Component
@@ -354,6 +392,16 @@ export default function AdminApproval() {
                         }`}
                 >
                     Pending ({requests.filter(req => req.status === 'pending').length})
+                </button>
+
+                <button
+                    onClick={() => setActiveTab('approved')}
+                    className={`px-4 py-3 text-sm font-medium border-b-2 transition-colors ${activeTab === 'approved'
+                        ? 'border-green-700 text-green-700'
+                        : 'border-transparent text-gray-500 hover:text-gray-700'
+                        }`}
+                >
+                    Approved ({requests.filter(req => req.status === 'approved').length})
                 </button>
 
                 <button
@@ -603,7 +651,7 @@ export default function AdminApproval() {
                                                 )}
                                             </div>
                                         </>
-                                    ) : (
+                                    ) : req.status === 'rejected' ? (
                                         <button
                                             onClick={() => handleReopen(req.id, req.name)}
                                             disabled={processingId === req.id}
@@ -613,6 +661,10 @@ export default function AdminApproval() {
                                                 ? 'Reopening...'
                                                 : 'Reopen Application'}
                                         </button>
+                                    ) : (
+                                        <span className="text-xs font-semibold text-green-700">
+                                            {req.role === 'super_admin' ? 'Super Admin' : 'Admin'}
+                                        </span>
                                     )}
                                 </div>
                             </div>

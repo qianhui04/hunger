@@ -48,6 +48,8 @@ export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
     auth: {
         persistSession: true,
         autoRefreshToken: true,
+        detectSessionInUrl: true,
+        flowType: 'pkce',
         storageKey: AUTH_STORAGE_KEY,
         storage: customAuthStorage,
     },
@@ -72,19 +74,3 @@ export const getAuthenticatedSupabase = async () => {
         );
     }
 };
-
-
-(async () => {
-    const { data: sessionData, error: sessionError } =
-        await supabase.auth.getSession();
-
-    if (sessionError || !sessionData.session) {
-        console.error('No authenticated session:', sessionError);
-        return;
-    }
-
-    const { data, error } = await supabase.rpc('whoami');
-
-    console.log('WHOAMI RESPONSE:', data);
-    console.log('WHOAMI ERROR:', error);
-})();

@@ -21,61 +21,56 @@ export function SetPassword() {
     useEffect(() => {
         let mounted = true;
 
-        const urlParams = new URLSearchParams(window.location.search);
-        const hashParams = new URLSearchParams(
-            window.location.hash.replace(/^#/, '')
-        );
-
-        const isInviteLink =
-            urlParams.get('type') === 'invite' ||
-            hashParams.get('type') === 'invite';
-
-        if (!isInviteLink) {
-            setErrorMessage(
-                'This is not a valid invitation link. Please use the invitation email sent to you.'
-            );
-            setCheckingLink(false);
-            return;
-        }
-
         const checkInviteSession = async () => {
-            const { data, error } = await supabase.auth.getSession();
+            try {
+                // Wait for Supabase to finish initializing and processing
+                // the authentication callback.
+                const { data, error } = await supabase.auth.getSession();
 
-            if (!mounted) return;
+                if (!mounted) return;
 
-            if (error || !data.session) {
-                setErrorMessage(
-                    'This invitation link is invalid or has expired. Please ask a Super Admin to send a new invitation.'
-                );
-                setValidInvite(false);
-            } else {
-                setValidInvite(true);
-            }
+                if (error || !data.session) {
+                    setValidInvite(false);
+                    setErrorMessage(
+                        'This invitation link is invalid or has expired. Please ask a Super Admin to send a new invitation.'
+                    );
+                    setCheckingLink(false);
+                    return;
+                }
 
-            setCheckingLink(false);
-        };
+                // Confirm that this account was created through an invitation.
+                const user = data.session.user;
 
-        const {
-            data: { subscription },
-        } = supabase.auth.onAuthStateChange((event, session) => {
-            if (!mounted) return;
+                if (!user.invited_at) {
+                    setValidInvite(false);
+                    setErrorMessage(
+                        'This account does not have a valid invitation. Please use the invitation email sent to you.'
+                    );
+                    setCheckingLink(false);
+                    return;
+                }
 
-            if (
-                (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') &&
-                session &&
-                isInviteLink
-            ) {
                 setValidInvite(true);
                 setErrorMessage('');
                 setCheckingLink(false);
+
+            } catch (error) {
+                console.error('Invitation verification error:', error);
+
+                if (!mounted) return;
+
+                setValidInvite(false);
+                setErrorMessage(
+                    'Unable to verify your invitation. Please try again.'
+                );
+                setCheckingLink(false);
             }
-        });
+        };
 
         checkInviteSession();
 
         return () => {
             mounted = false;
-            subscription.unsubscribe();
         };
     }, []);
 
@@ -112,8 +107,11 @@ export function SetPassword() {
 
             setSuccess(true);
 
-            // End the invitation session so the new account must sign in normally.
-            await supabase.auth.signOut();
+            const { error: signOutError } = await supabase.auth.signOut();
+
+            if (signOutError) {
+                console.error('Sign out after password update failed:', signOutError);
+            }
 
         } catch (error: any) {
             console.error('Set password error:', error);
