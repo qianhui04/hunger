@@ -27,6 +27,11 @@ export function SetPassword() {
                 // the authentication callback.
                 const { data, error } = await supabase.auth.getSession();
 
+                console.log('SESSION EXISTS:', !!data.session);
+                console.log('USER EMAIL:', data.session?.user?.email);
+                console.log('INVITED AT:', data.session?.user?.invited_at);
+                console.log('SESSION ERROR:', error?.message);
+
                 if (!mounted) return;
 
                 if (error || !data.session) {
