@@ -17,7 +17,7 @@ export function SetPassword() {
     const [saving, setSaving] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [success, setSuccess] = useState(false);
-
+    const [debugInfo, setDebugInfo] = useState('Checking session...');
 
     useEffect(() => {
         let mounted = true;
@@ -25,6 +25,19 @@ export function SetPassword() {
         const checkInviteSession = async () => {
             try {
                 const { data, error } = await supabase.auth.getSession();
+
+                setDebugInfo(
+                    JSON.stringify({
+                        currentPath: window.location.pathname,
+                        hasCode: new URLSearchParams(window.location.search).has('code'),
+                        hasAccessToken: new URLSearchParams(
+                            window.location.hash.replace(/^#/, '')
+                        ).has('access_token'),
+                        hasSession: !!data.session,
+                        userEmail: data.session?.user?.email ?? null,
+                        error: error?.message ?? null,
+                    }, null, 2)
+                );
 
                 console.log('SESSION EXISTS:', !!data.session);
                 console.log('USER EMAIL:', data.session?.user?.email);
@@ -175,6 +188,10 @@ export function SetPassword() {
                     <p className="text-sm text-gray-500">
                         {errorMessage}
                     </p>
+
+                    <pre className="text-left text-xs bg-gray-100 p-3 rounded-lg overflow-auto">
+                        {debugInfo}
+                    </pre>
 
                     <button
                         type="button"
