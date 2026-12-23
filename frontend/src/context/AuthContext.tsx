@@ -11,6 +11,7 @@ export interface CustomUser {
     name?: string;
     role: 'super_admin' | 'admin';
     status: 'pending' | 'approved' | 'rejected';
+    invitationCompletedAt: string | null;
 }
 
 interface AuthContextType {
@@ -49,6 +50,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             name: data.name,
             role: data.role as 'admin' | 'super_admin',
             status: data.status as 'pending' | 'approved' | 'rejected',
+            invitationCompletedAt: data.invitation_completed_at ?? null,
         };
     };
 

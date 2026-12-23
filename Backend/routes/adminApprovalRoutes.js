@@ -24,4 +24,9 @@ router.post(
     adminApprovalController.createSuperAdmin
 );
 
+router.post(
+    '/admin-management/super-admin/complete-invitation',
+    adminApprovalController.completeSuperAdminInvitation
+);
+
 module.exports = router;

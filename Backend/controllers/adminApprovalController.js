@@ -374,3 +374,94 @@ exports.getAdminApplications = async (req, res) => {
         });
     }
 };
+
+// Complete the Super Admin invitation after the password is successfully saved.
+exports.completeSuperAdminInvitation = async (req, res) => {
+    try {
+        // 1. Verify the current Supabase Auth session.
+        const authorization = req.headers.authorization || '';
+        const token = authorization.startsWith('Bearer ')
+            ? authorization.slice(7)
+            : null;
+
+        if (!token) {
+            return res.status(401).json({
+                error: 'Authentication required.'
+            });
+        }
+
+        const { data: authData, error: authError } =
+            await supabase.auth.getUser(token);
+
+        if (authError || !authData?.user) {
+            return res.status(401).json({
+                error: 'Invalid or expired session.'
+            });
+        }
+
+        const userId = authData.user.id;
+
+        // 2. Retrieve the matching Super Admin profile.
+        const { data: profile, error: profileError } = await supabase
+            .from('admin_profiles')
+            .select('id, role, status, invitation_completed_at')
+            .eq('id', userId)
+            .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (!profile) {
+            return res.status(404).json({
+                error: 'Admin profile not found.'
+            });
+        }
+
+        if (
+            profile.role !== 'super_admin' ||
+            profile.status !== 'approved'
+        ) {
+            return res.status(403).json({
+                error: 'Only an approved Super Admin can complete this invitation.'
+            });
+        }
+
+        // 3. Prevent an already completed invitation from being processed again.
+        if (profile.invitation_completed_at) {
+            return res.status(409).json({
+                error: 'This invitation has already been completed.'
+            });
+        }
+
+        // 4. Mark the invitation as completed.
+        const { data: updatedProfile, error: updateError } =
+            await supabase
+                .from('admin_profiles')
+                .update({
+                    invitation_completed_at: new Date().toISOString()
+                })
+                .eq('id', userId)
+                .is('invitation_completed_at', null)
+                .select('id, invitation_completed_at')
+                .maybeSingle();
+
+        if (updateError) throw updateError;
+
+        if (!updatedProfile) {
+            return res.status(409).json({
+                error: 'Invitation completion could not be recorded. Please try again.'
+            });
+        }
+
+        return res.status(200).json({
+            message: 'Super Admin invitation completed successfully.',
+            invitationCompletedAt: updatedProfile.invitation_completed_at
+        });
+
+    } catch (error) {
+        console.error('Complete Super Admin invitation error:', error);
+
+        return res.status(500).json({
+            error: 'Unable to complete the Super Admin invitation.'
+        });
+    }
+};

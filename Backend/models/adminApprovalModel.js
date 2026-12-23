@@ -58,7 +58,7 @@ exports.createSuperAdminProfile = async ({
     name,
     studentId
 }) => {
-    return await supabase
+    const { data, error } = await supabase
         .from('admin_profiles')
         .insert({
             id,
@@ -66,10 +66,24 @@ exports.createSuperAdminProfile = async ({
             name,
             student_id: studentId,
             role: 'super_admin',
-            status: 'approved'
+            status: 'approved',
+            invitation_completed_at: null
         })
-        .select('id, email, name, student_id, role, status, created_at')
+        .select(`
+            id,
+            email,
+            name,
+            student_id,
+            role,
+            status,
+            invitation_completed_at,
+            created_at
+        `)
         .single();
+
+    if (error) throw error;
+
+    return data;
 };
 
 // Retrieve all admin applications and accounts.

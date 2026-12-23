@@ -58,6 +58,15 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
         return <Navigate to="/login" replace />;
     }
 
+    // Prevent Super Admins from accessing the admin workspace
+    // until they have successfully completed their invitation.
+    if (
+        user.role === 'super_admin' &&
+        !user.invitationCompletedAt
+    ) {
+        return <Navigate to="/set-password" replace />;
+    }
+
     if (allowedRoles && !allowedRoles.includes(user.role)) {
         console.warn(
             `Unauthorized access attempt blocked for user role: ${user.role}`
