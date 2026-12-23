@@ -17,6 +17,7 @@ import { ResetPassword } from './pages/ResetPassword';
 import { FoodListingDetails } from './pages/FoodListingDetails';
 import { FoodListingClaims } from './pages/FoodListingClaims';
 import { UserActivityDetails } from './pages/UserActivityDetails';
+import { SetPassword } from './pages/SetPassword';
 import { Loader2 } from 'lucide-react';
 
 function RootRedirect() {
@@ -117,6 +118,11 @@ export default function App() {
               <Route
                 path="user-activity/:userId"
                 element={<UserActivityDetails />}
+              />
+
+              <Route
+                path="/set-password"
+                element={<SetPassword />}
               />
 
             </Route>

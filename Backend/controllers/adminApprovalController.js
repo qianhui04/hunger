@@ -215,3 +215,133 @@ exports.reopenAdminRequest = async (req, res) => {
         });
     }
 };
+
+// Manually create a Super Admin and send a secure invitation.
+exports.createSuperAdmin = async (req, res) => {
+    let invitedUserId = null;
+
+    try {
+        // 1. Verify the person making this request.
+        const auth = await verifySuperAdmin(req);
+
+        if (auth.error) {
+            return res.status(auth.status).json({
+                error: auth.error
+            });
+        }
+
+        // 2. Validate submitted details.
+        const { name, email, studentId } = req.body;
+
+        if (
+            typeof name !== 'string' ||
+            typeof email !== 'string' ||
+            typeof studentId !== 'string' ||
+            !name.trim() ||
+            !email.trim() ||
+            !studentId.trim()
+        ) {
+            return res.status(400).json({
+                error: 'Please provide the name, UM email and student/staff ID.'
+            });
+        }
+
+        const normalizedEmail = email.toLowerCase().trim();
+
+        if (
+            !normalizedEmail.endsWith('@um.edu.my') &&
+            !normalizedEmail.endsWith('@siswa.um.edu.my')
+        ) {
+            return res.status(400).json({
+                error: 'Please use an official UM email address.'
+            });
+        }
+
+        // 3. Require the invitation redirect URL.
+        const inviteRedirectUrl =
+            process.env.ADMIN_INVITE_REDIRECT_URL;
+
+        if (!inviteRedirectUrl) {
+            return res.status(500).json({
+                error: 'Admin invitation redirect URL is not configured.'
+            });
+        }
+
+        // 4. Prevent duplicate admin profiles.
+        const { data: existingProfile, error: lookupError } =
+            await AdminApprovalModel.getAdminProfileByEmail(normalizedEmail);
+
+        if (lookupError) throw lookupError;
+
+        if (existingProfile) {
+            return res.status(409).json({
+                error: 'An admin profile already exists for this email address.'
+            });
+        }
+
+        // 5. Create the Supabase Auth account and send an invitation.
+        const { data: inviteData, error: inviteError } =
+            await supabase.auth.admin.inviteUserByEmail(
+                normalizedEmail,
+                {
+                    data: {
+                        name: name.trim()
+                    },
+                    redirectTo: inviteRedirectUrl
+                }
+            );
+
+        if (inviteError) {
+            return res.status(400).json({
+                error: inviteError.message
+            });
+        }
+
+        if (!inviteData?.user) {
+            return res.status(500).json({
+                error: 'Unable to create the invited Auth account.'
+            });
+        }
+
+        invitedUserId = inviteData.user.id;
+
+        // 6. Create the approved Super Admin profile.
+        const { data: profile, error: profileError } =
+            await AdminApprovalModel.createSuperAdminProfile({
+                id: invitedUserId,
+                email: normalizedEmail,
+                name: name.trim(),
+                studentId: studentId.trim()
+            });
+
+        if (profileError) {
+            throw profileError;
+        }
+
+        return res.status(201).json({
+            message: 'Super Admin account created. An invitation email has been sent.',
+            account: profile,
+            invitationSent: true
+        });
+
+    } catch (error) {
+        console.error('Create Super Admin error:', error);
+
+        // Roll back the newly invited Auth account if profile creation failed.
+        if (invitedUserId) {
+            const { error: rollbackError } =
+                await supabase.auth.admin.deleteUser(invitedUserId);
+
+            if (rollbackError) {
+                console.error(
+                    'Super Admin creation rollback failed:',
+                    rollbackError
+                );
+            }
+        }
+
+        return res.status(500).json({
+            error: 'Unable to create the Super Admin account.'
+        });
+    }
+};

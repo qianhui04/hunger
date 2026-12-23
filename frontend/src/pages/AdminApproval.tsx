@@ -7,7 +7,8 @@ import {
     Calendar,
     AlertCircle,
     ThumbsUp,
-    X
+    X,
+    Plus
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
 
@@ -32,6 +33,15 @@ export default function AdminApproval() {
     const [processingAction, setProcessingAction] = useState<
         'approved' | 'rejected' | 'reopened' | null
     >(null);
+    const [showAddSuperAdmin, setShowAddSuperAdmin] = useState(false);
+
+    const [superAdminForm, setSuperAdminForm] = useState({
+        name: '',
+        email: '',
+        studentId: ''
+    });
+
+    const [creatingSuperAdmin, setCreatingSuperAdmin] = useState(false);
 
     const handleDecision = async (
         id: string,
@@ -189,6 +199,78 @@ export default function AdminApproval() {
         }
     };
 
+    const handleCreateSuperAdmin = async (
+        e: React.FormEvent<HTMLFormElement>
+    ) => {
+        e.preventDefault();
+
+        if (creatingSuperAdmin) return;
+
+        setCreatingSuperAdmin(true);
+        setNotification(null);
+
+        try {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error('Your session has expired. Please sign in again.');
+            }
+
+            const apiBaseUrl = (
+                import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+            ).replace(/\/$/, '');
+
+            const response = await fetch(
+                `${apiBaseUrl}/api/admin-management/super-admin`,
+                {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        Authorization: `Bearer ${accessToken}`
+                    },
+                    body: JSON.stringify(superAdminForm)
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Unable to create Super Admin.');
+            }
+
+            setNotification({
+                type: 'success',
+                message: `${superAdminForm.name} has been added as a Super Admin. An invitation email has been sent.`
+            });
+
+            setSuperAdminForm({
+                name: '',
+                email: '',
+                studentId: ''
+            });
+
+            setShowAddSuperAdmin(false);
+
+        } catch (error) {
+            console.error('Create Super Admin error:', error);
+
+            setNotification({
+                type: 'error',
+                message: error instanceof Error
+                    ? error.message
+                    : 'Unable to create Super Admin.'
+            });
+
+        } finally {
+            setCreatingSuperAdmin(false);
+        }
+    };
+
     useEffect(() => {
         const pendingApproval = async () => {
             const { data, error } = await supabase
@@ -283,7 +365,136 @@ export default function AdminApproval() {
                 >
                     Rejected ({requests.filter(req => req.status === 'rejected').length})
                 </button>
+
+                <button
+                    type="button"
+                    onClick={() => setShowAddSuperAdmin(true)}
+                    className="ml-auto inline-flex items-center justify-center gap-2 px-3 py-2 text-xs font-semibold text-white bg-[#2E7D32] hover:bg-[#256629] rounded-lg transition-colors shadow-sm"
+                >
+                    <Plus size={15} />
+                    Add Super Admin
+                </button>
             </div>
+
+
+
+            {showAddSuperAdmin && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
+                    <div className="w-full max-w-md bg-white rounded-2xl shadow-xl p-6">
+
+                        <div className="flex items-start justify-between mb-5">
+                            <div>
+                                <h2 className="text-lg font-bold text-gray-900">
+                                    Add Super Admin
+                                </h2>
+                                <p className="text-xs text-gray-500 mt-1">
+                                    Create a new Super Admin account.
+                                </p>
+                            </div>
+
+                            <button
+                                type="button"
+                                onClick={() => setShowAddSuperAdmin(false)}
+                                disabled={creatingSuperAdmin}
+                                className="text-gray-400 hover:text-gray-700"
+                                aria-label="Close modal"
+                            >
+                                <X size={20} />
+                            </button>
+                        </div>
+
+                        <form onSubmit={handleCreateSuperAdmin} className="space-y-4">
+
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                                    Full Name
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={superAdminForm.name}
+                                    onChange={(e) =>
+                                        setSuperAdminForm(prev => ({
+                                            ...prev,
+                                            name: e.target.value
+                                        }))
+                                    }
+                                    placeholder="Enter full name"
+                                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                                    UM Email
+                                </label>
+                                <input
+                                    type="email"
+                                    required
+                                    value={superAdminForm.email}
+                                    onChange={(e) =>
+                                        setSuperAdminForm(prev => ({
+                                            ...prev,
+                                            email: e.target.value
+                                        }))
+                                    }
+                                    placeholder="example@um.edu.my"
+                                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600"
+                                />
+                            </div>
+
+                            <div>
+                                <label className="block text-xs font-semibold text-gray-700 mb-1.5">
+                                    Student / Staff ID
+                                </label>
+                                <input
+                                    type="text"
+                                    required
+                                    value={superAdminForm.studentId}
+                                    onChange={(e) =>
+                                        setSuperAdminForm(prev => ({
+                                            ...prev,
+                                            studentId: e.target.value
+                                        }))
+                                    }
+                                    placeholder="Enter student or staff ID"
+                                    className="w-full px-3 py-2.5 text-sm border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-green-600"
+                                />
+                            </div>
+
+                            <div className="bg-green-50 border border-green-100 rounded-lg p-3">
+                                <p className="text-xs text-green-800">
+                                    This account will be created with the Super Admin role.
+                                    An invitation email will be sent so the recipient can
+                                    set their own password.
+                                </p>
+                            </div>
+
+                            <div className="flex justify-end gap-2 pt-2">
+                                <button
+                                    type="button"
+                                    onClick={() => setShowAddSuperAdmin(false)}
+                                    disabled={creatingSuperAdmin}
+                                    className="px-4 py-2 text-xs font-semibold text-gray-600 border border-gray-200 rounded-lg hover:bg-gray-50"
+                                >
+                                    Cancel
+                                </button>
+
+                                <button
+                                    type="submit"
+                                    disabled={creatingSuperAdmin}
+                                    className="px-4 py-2 text-xs font-semibold text-white bg-[#2E7D32] hover:bg-[#256629] rounded-lg disabled:opacity-50"
+                                >
+                                    {creatingSuperAdmin
+                                        ? 'Creating...'
+                                        : 'Create Super Admin'}
+                                </button>
+                            </div>
+
+                        </form>
+                    </div>
+                </div>
+            )}
 
             {/* FR-70 Notification Display Banner */}
             {notification && (

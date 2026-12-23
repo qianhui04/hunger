@@ -14,4 +14,9 @@ router.post(
     adminApprovalController.reopenAdminRequest
 );
 
+router.post(
+    '/admin-management/super-admin',
+    adminApprovalController.createSuperAdmin
+);
+
 module.exports = router;

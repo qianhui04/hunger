@@ -3,6 +3,7 @@ import { Trophy, TrendingUp, Ban, User, Search } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
 import { supabase } from '../lib/supabaseClient';
 import { useNavigate } from 'react-router-dom';
+import Pagination from '../components/Pagination';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -50,6 +51,8 @@ export function UserActivity() {
       totalRestrictedUsers: 0
     });
   const [activityData, setActivityData] = useState<UserActivityResponse['monthlyActivity']>([]);
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
   const navigate = useNavigate();
 
   const fetchUserActivity = async () => {
@@ -156,6 +159,27 @@ export function UserActivity() {
 
       return b.food_claimed - a.food_claimed;
     });
+
+  // Reset pagination when search or tab changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedTab]);
+
+  // Calculate pagination
+  const totalPages = Math.ceil(filteredUsers.length / pageSize);
+
+  // Keep current page valid when records are removed
+  useEffect(() => {
+    if (currentPage > Math.max(totalPages, 1)) {
+      setCurrentPage(Math.max(totalPages, 1));
+    }
+  }, [currentPage, totalPages]);
+
+  // Get users for current page
+  const paginatedUsers = filteredUsers.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
 
   const handleRestrictUser = async (userId: string, userName: string, is_restricted: boolean) => {
     const action = is_restricted ? 'unrestrict' : 'restrict';
@@ -354,6 +378,22 @@ export function UserActivity() {
           </div>
         </div>
 
+        {/* Pagination - Above Users Table */}
+        {filteredUsers.length > 0 && (
+          <div className="px-6 pt-4">
+            <Pagination
+              currentPage={currentPage}
+              totalItems={filteredUsers.length}
+              pageSize={pageSize}
+              onPageChange={setCurrentPage}
+              itemLabel="users"
+            />
+          </div>
+        )}
+
+        {/* Users Table */}
+        <div className="overflow-x-auto"></div>
+
         {/* Users Table */}
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -369,14 +409,16 @@ export function UserActivity() {
               </tr>
             </thead>
             <tbody>
-              {filteredUsers.map((user, index) => (
+              {paginatedUsers.map((user, index) => (
                 <tr key={user.id} className="border-b border-gray-100 hover:bg-[#F9FBF9] transition-colors cursor-pointer" onClick={() => navigate(`/user-activity/${user.id}`)}>
                   <td className="py-4 px-6">
                     <div className="flex items-center">
                       {index === 0 && <Trophy className="text-[#FFD700] mr-2" size={20} />}
                       {index === 1 && <Trophy className="text-[#C0C0C0] mr-2" size={20} />}
                       {index === 2 && <Trophy className="text-[#CD7F32] mr-2" size={20} />}
-                      <span className="text-sm font-medium text-[#212121]">#{index + 1}</span>
+                      <span className="text-sm font-medium text-[#212121]">
+                        #{(currentPage - 1) * pageSize + index + 1}
+                      </span>
                     </div>
                   </td>
                   <td className="py-4 px-6">

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { Search, Filter, Trash2, Eye, AlertCircle, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '../utils/dateFormatter';
+import Pagination from '../components/Pagination';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -22,6 +23,9 @@ export function FoodListings() {
   const [searchTerm, setSearchTerm] = useState<string>('');
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const navigate = useNavigate();
+
+  const [currentPage, setCurrentPage] = useState(1);
+  const pageSize = 10;
 
   useEffect(() => {
     const fetchListings = async () => {
@@ -195,6 +199,29 @@ export function FoodListings() {
     return matchesStatus && matchesSearch;
   });
 
+  // Reset to page 1 when search or status filter changes
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [searchTerm, selectedStatus]);
+
+  // Calculate pagination
+  const totalPages = Math.ceil(filteredListings.length / pageSize);
+
+  // Keep current page valid when listings are deleted or filtered
+  useEffect(() => {
+    if (totalPages === 0) {
+      setCurrentPage(1);
+    } else if (currentPage > totalPages) {
+      setCurrentPage(totalPages);
+    }
+  }, [currentPage, totalPages]);
+
+  // Get listings for the current page
+  const paginatedListings = filteredListings.slice(
+    (currentPage - 1) * pageSize,
+    currentPage * pageSize
+  );
+
   return (
     <div className="space-y-6">
       {/* Header */}
@@ -242,12 +269,17 @@ export function FoodListings() {
         </div>
       </div>
 
-      {/* Results Count */}
-      <div className="flex items-center justify-between">
-        <p className="text-sm text-[#9E9E9E]">
-          {loading ? "Refreshing listings..." : `Showing ${filteredListings.length} of ${listings.length} entries`}
-        </p>
-      </div>
+      {filteredListings.length > 0 && (
+        <div className="pt-4">
+          <Pagination
+            currentPage={currentPage}
+            totalItems={filteredListings.length}
+            pageSize={pageSize}
+            onPageChange={setCurrentPage}
+            itemLabel="food listings"
+          />
+        </div>
+      )}
 
       {/* Listings Table */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
@@ -275,7 +307,7 @@ export function FoodListings() {
                   </td>
                 </tr>
               ) : (
-                filteredListings.map((listing) => {
+                paginatedListings.map((listing) => {
                   const status = statusStyles[listing.status as StatusKey] || fallbackStatusStyle;
 
                   const formattedDateTime = formatDateTime(listing.created_at)

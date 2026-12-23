@@ -41,3 +41,33 @@ exports.reopenAdminRequest = async (id) => {
         .select('id, name, email, status, role')
         .maybeSingle();
 };
+
+// Check whether an admin profile already exists for this email.
+exports.getAdminProfileByEmail = async (email) => {
+    return await supabase
+        .from('admin_profiles')
+        .select('id, email')
+        .eq('email', email)
+        .maybeSingle();
+};
+
+// Create an approved Super Admin profile.
+exports.createSuperAdminProfile = async ({
+    id,
+    email,
+    name,
+    studentId
+}) => {
+    return await supabase
+        .from('admin_profiles')
+        .insert({
+            id,
+            email,
+            name,
+            student_id: studentId,
+            role: 'super_admin',
+            status: 'approved'
+        })
+        .select('id, email, name, student_id, role, status, created_at')
+        .single();
+};
