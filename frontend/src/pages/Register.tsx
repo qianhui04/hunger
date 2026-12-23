@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { PasswordInput } from '../components/PasswordInput';
 import { useNavigate } from 'react-router-dom';
-import { Mail, Lock, User, Shield, Loader2 } from 'lucide-react';
+import { Mail, User, Shield, Loader2 } from 'lucide-react';
 import Button from '../components/ui/button';
 
 export function Register() {
