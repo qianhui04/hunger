@@ -18,18 +18,16 @@ export function SetPassword() {
     const [errorMessage, setErrorMessage] = useState('');
     const [success, setSuccess] = useState(false);
 
+
     useEffect(() => {
         let mounted = true;
 
         const checkInviteSession = async () => {
             try {
-                // Wait for Supabase to finish initializing and processing
-                // the authentication callback.
                 const { data, error } = await supabase.auth.getSession();
 
                 console.log('SESSION EXISTS:', !!data.session);
                 console.log('USER EMAIL:', data.session?.user?.email);
-                console.log('INVITED AT:', data.session?.user?.invited_at);
                 console.log('SESSION ERROR:', error?.message);
 
                 if (!mounted) return;
@@ -37,24 +35,13 @@ export function SetPassword() {
                 if (error || !data.session) {
                     setValidInvite(false);
                     setErrorMessage(
-                        'This invitation link is invalid or has expired. Please ask a Super Admin to send a new invitation.'
+                        'Your invitation session is invalid or has expired. Please ask a Super Admin to send a new invitation.'
                     );
                     setCheckingLink(false);
                     return;
                 }
 
-                // Confirm that this account was created through an invitation.
-                const user = data.session.user;
-
-                if (!user.invited_at) {
-                    setValidInvite(false);
-                    setErrorMessage(
-                        'This account does not have a valid invitation. Please use the invitation email sent to you.'
-                    );
-                    setCheckingLink(false);
-                    return;
-                }
-
+                // A valid authenticated session is available.
                 setValidInvite(true);
                 setErrorMessage('');
                 setCheckingLink(false);

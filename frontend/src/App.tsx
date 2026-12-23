@@ -54,6 +54,7 @@ export default function App() {
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
           <Route path="/reset-password" element={<ResetPassword />} />
+          <Route path="/set-password" element={<SetPassword />} />
 
           {/* Protected Routes */}
           <Route
@@ -118,11 +119,6 @@ export default function App() {
               <Route
                 path="user-activity/:userId"
                 element={<UserActivityDetails />}
-              />
-
-              <Route
-                path="/set-password"
-                element={<SetPassword />}
               />
 
             </Route>
