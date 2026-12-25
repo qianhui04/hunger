@@ -522,3 +522,7 @@
 .admin-text-muted {
   color: var(--admin-text-muted);
 }
+
+html {
+  scrollbar-gutter: stable;
+}

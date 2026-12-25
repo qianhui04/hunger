@@ -29,4 +29,14 @@ router.post(
     adminApprovalController.completeSuperAdminInvitation
 );
 
+router.delete(
+    '/admin-management/admins/:id',
+    adminApprovalController.deleteAdminAccount
+);
+
+router.post(
+    '/admin-management/super-admin/:id/resend-setup-link',
+    adminApprovalController.resendSuperAdminSetupLink
+);
+
 module.exports = router;

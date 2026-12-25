@@ -90,7 +90,33 @@ exports.createSuperAdminProfile = async ({
 exports.getAdminApplications = async () => {
     return await supabase
         .from('admin_profiles')
-        .select('id, name, email, role, status, created_at, student_id')
-        .in('status', ['pending', 'approved', 'rejected'])
+        .select('id, name, email, role, status, created_at, student_id, invitation_completed_at').in('status', ['pending', 'approved', 'rejected'])
         .order('created_at', { ascending: false });
+};
+
+// Get an admin account by ID.
+exports.getAdminProfileById = async (id) => {
+    return await supabase
+        .from('admin_profiles')
+        .select('id, name, email, role, status, invitation_completed_at').eq('id', id)
+        .maybeSingle();
+};
+
+// Count approved Super Admin accounts.
+exports.countApprovedSuperAdmins = async () => {
+    return await supabase
+        .from('admin_profiles')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'super_admin')
+        .eq('status', 'approved');
+};
+
+// Delete an admin profile.
+exports.deleteAdminProfile = async (id) => {
+    return await supabase
+        .from('admin_profiles')
+        .delete()
+        .eq('id', id)
+        .select('id')
+        .maybeSingle();
 };

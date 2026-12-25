@@ -20,6 +20,7 @@ interface AdminRequest {
     role: 'admin' | 'super_admin';
     status: 'pending' | 'approved' | 'rejected';
     created_at: string;
+    invitation_completed_at: string | null;
 }
 
 export default function AdminApproval() {
@@ -41,8 +42,8 @@ export default function AdminApproval() {
     });
 
     const [creatingSuperAdmin, setCreatingSuperAdmin] = useState(false);
-
-    const handleDecision = async (
+    const [deletingAdminId, setDeletingAdminId] = useState<string | null>(null);
+    const [resendingSetupLinkId, setResendingSetupLinkId] = useState<string | null>(null); const handleDecision = async (
         id: string,
         name: string,
         decision: 'approved' | 'rejected',
@@ -278,6 +279,139 @@ export default function AdminApproval() {
         }
     };
 
+
+    const handleDeleteAdmin = async (admin: AdminRequest) => {
+        if (deletingAdminId || resendingSetupLinkId) return;
+
+        const confirmed = window.confirm(
+            `Are you sure you want to delete this admin account?\n\nName: ${admin.name}\nEmail: ${admin.email}\n\nThis action cannot be undone.`
+        );
+
+        if (!confirmed) return;
+
+        setDeletingAdminId(admin.id);
+        setNotification(null);
+
+        try {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error('Your session has expired. Please sign in again.');
+            }
+
+            const apiBaseUrl = (
+                import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+            ).replace(/\/$/, '');
+
+            const response = await fetch(
+                `${apiBaseUrl}/api/admin-management/admins/${admin.id}`,
+                {
+                    method: 'DELETE',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(result.error || 'Unable to delete admin account.');
+            }
+
+            setRequests(prev => prev.filter(req => req.id !== admin.id));
+
+            setNotification({
+                type: 'success',
+                message: `${admin.name}'s admin account has been deleted successfully.`
+            });
+
+        } catch (error) {
+            console.error('Delete admin account error:', error);
+
+            setNotification({
+                type: 'error',
+                message: error instanceof Error
+                    ? error.message
+                    : 'Unable to delete admin account.'
+            });
+
+        } finally {
+            setDeletingAdminId(null);
+        }
+    };
+
+    const handleResendSetupLink = async (admin: AdminRequest) => {
+        if (resendingSetupLinkId || deletingAdminId) return;
+
+        const confirmed = window.confirm(
+            `Resend password setup link?\n\nName: ${admin.name}\nEmail: ${admin.email}`
+        );
+
+        if (!confirmed) return;
+
+        setResendingSetupLinkId(admin.id);
+        setNotification(null);
+
+        try {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
+
+            if (sessionError) throw sessionError;
+
+            const accessToken = sessionData.session?.access_token;
+
+            if (!accessToken) {
+                throw new Error('Your session has expired. Please sign in again.');
+            }
+
+            const apiBaseUrl = (
+                import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+            ).replace(/\/$/, '');
+
+            const response = await fetch(
+                `${apiBaseUrl}/api/admin-management/super-admin/${admin.id}/resend-setup-link`,
+                {
+                    method: 'POST',
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`
+                    }
+                }
+            );
+
+            const result = await response.json();
+
+            if (!response.ok) {
+                throw new Error(
+                    result.error || 'Unable to resend password setup link.'
+                );
+            }
+
+            setNotification({
+                type: 'success',
+                message: `Password setup link has been sent to ${admin.email}.`
+            });
+
+        } catch (error) {
+            console.error('Resend setup link error:', error);
+
+            setNotification({
+                type: 'error',
+                message: error instanceof Error
+                    ? error.message
+                    : 'Unable to resend password setup link.'
+            });
+
+        } finally {
+            setResendingSetupLinkId(null);
+        }
+    };
+
     useEffect(() => {
         const fetchApplications = async () => {
             try {
@@ -341,8 +475,7 @@ export default function AdminApproval() {
     }, [requests, searchTerm, activeTab]);
 
     return (
-        <div className="p-6 max-w-6xl mx-auto space-y-6 font-sans antialiased text-gray-800">
-
+        <div className="w-full p-6 max-w-6xl mx-auto space-y-6 font-sans antialiased text-gray-800">
             {/* Module Heading Header Context Block */}
             <div className="flex flex-col md:flex-row md:items-center md:justify-between border-b border-gray-100 pb-6 gap-4">
                 <div>
@@ -423,8 +556,6 @@ export default function AdminApproval() {
                     Add Super Admin
                 </button>
             </div>
-
-
 
             {showAddSuperAdmin && (
                 <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4">
@@ -573,46 +704,79 @@ export default function AdminApproval() {
                     {filteredRequests.map((req) => (
                         <div
                             key={req.id}
-                            className="bg-white border border-gray-200/80 rounded-2xl p-5 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between relative"
+                            className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between relative min-h-[150px]"
                         >
                             <div>
-                                {/* Upper Badge & Identity Rows */}
-                                <div className="flex items-start justify-between gap-3 mb-3">
-                                    <div>
-                                        <h3 className="font-bold text-gray-900 text-base tracking-tight">{req.name}</h3>
-                                        <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-0.5 font-medium">
-                                            <Mail size={13} className="text-gray-400" />
-                                            <span>{req.email}</span>
+
+                                {/* Identity & Account Status */}
+                                <div className="mb-3">
+                                    <div className="flex items-start justify-between gap-3">
+                                        <div className="min-w-0">
+                                            <h3 className="font-bold text-gray-900 text-base tracking-tight">
+                                                {req.name}
+                                            </h3>
+
+                                            <div className="flex items-center gap-1.5 text-xs text-gray-500 mt-1">
+                                                <Mail size={13} className="text-gray-400 shrink-0" />
+                                                <span className="truncate">{req.email}</span>
+                                            </div>
                                         </div>
+
+                                        {req.status === 'approved' && (
+                                            <div className="shrink-0 flex flex-col items-end gap-1">
+                                                <span className="px-2.5 py-1 rounded-full bg-green-50 text-green-700 text-[11px] font-semibold">
+                                                    {req.role === 'super_admin'
+                                                        ? 'Approved Super Admin'
+                                                        : 'Approved Admin'}
+                                                </span>
+
+                                                {req.role === 'super_admin' && (
+                                                    <span className={`text-[10px] font-semibold ${req.invitation_completed_at
+                                                        ? 'text-green-700 mr-1'
+                                                        : 'text-amber-700 mr-1'
+                                                        }`}>
+                                                        {req.invitation_completed_at
+                                                            ? 'Password Setup Completed'
+                                                            : 'Password Setup Pending'}
+                                                    </span>
+                                                )}
+                                            </div>
+                                        )}
+
+                                        {req.status === 'pending' && (
+                                            <span className="shrink-0 px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 text-[11px] font-semibold">
+                                                Pending
+                                            </span>
+                                        )}
+
+                                        {req.status === 'rejected' && (
+                                            <span className="shrink-0 px-2.5 py-1 rounded-full bg-red-50 text-red-700 text-[11px] font-semibold">
+                                                Rejected
+                                            </span>
+                                        )}
                                     </div>
                                 </div>
                             </div>
 
                             {/* Action Operations Line (FR-68 Handling Controls) */}
-                            <div className="flex items-center justify-between border-t border-gray-50 pt-4 mt-2">
+                            <div className="flex items-center justify-between border-t border-gray-100 pt-3 mt-2">
                                 <div className="flex items-center gap-1 text-gray-400 text-xs font-medium">
                                     <Calendar size={13} />
                                     <span>{new Date(req.created_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                                 </div>
 
-                                <div className="flex items-center gap-2">
+
+                                <div className="flex items-center gap-2 flex-wrap justify-end">
+
                                     {req.status === 'pending' ? (
                                         <>
-                                            <button
-                                                onClick={() => handleDecision(req.id, req.name, 'rejected')}
-                                                disabled={processingId === req.id}
-                                                className="px-3 py-1.5 text-xs font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
-                                            >
-                                                {processingId === req.id && processingAction === 'rejected'
-                                                    ? 'Rejecting...'
-                                                    : 'Reject'}
-                                            </button>
-
-                                            <div className="relative flex">
+                                            <div className="relative flex items-stretch">
                                                 <button
-                                                    onClick={() => handleDecision(req.id, req.name, 'approved', 'admin')}
+                                                    onClick={() =>
+                                                        handleDecision(req.id, req.name, 'approved', 'admin')
+                                                    }
                                                     disabled={processingId === req.id}
-                                                    className="px-3 py-1.5 text-xs font-semibold text-white bg-green-700 rounded-l-lg hover:bg-green-800 disabled:opacity-50 disabled:cursor-not-allowed"
+                                                    className="px-4 py-2 text-xs font-semibold text-white bg-[#2E7D32] rounded-l-lg hover:bg-[#256629] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                                 >
                                                     {processingId === req.id && processingAction === 'approved'
                                                         ? 'Approving...'
@@ -620,20 +784,21 @@ export default function AdminApproval() {
                                                 </button>
 
                                                 <button
+                                                    type="button"
                                                     onClick={() =>
                                                         setOpenRoleMenuId(
                                                             openRoleMenuId === req.id ? null : req.id
                                                         )
                                                     }
                                                     disabled={processingId === req.id}
-                                                    className="px-2 py-1.5 text-white bg-green-800 border-l border-green-600 rounded-r-lg hover:bg-green-900 disabled:opacity-50"
+                                                    className="w-8 flex items-center justify-center text-white bg-[#256629] border-l border-green-600 rounded-r-lg hover:bg-green-900 disabled:opacity-50 disabled:cursor-not-allowed"
                                                     aria-label="More approval options"
                                                 >
-                                                    ▼
+                                                    <span className="text-[10px]">▼</span>
                                                 </button>
 
                                                 {openRoleMenuId === req.id && (
-                                                    <div className="absolute right-0 top-full mt-2 z-50 w-56 bg-white border border-gray-200 rounded-lg shadow-lg">
+                                                    <div className="absolute right-0 top-full mt-2 z-50 w-48 bg-white border border-gray-200 rounded-lg shadow-lg">
                                                         <button
                                                             onClick={() =>
                                                                 handleDecision(
@@ -643,28 +808,68 @@ export default function AdminApproval() {
                                                                     'super_admin'
                                                                 )
                                                             }
-                                                            className="w-full px-3 py-2.5 text-left text-xs font-medium text-gray-700 hover:bg-green-50 whitespace-nowrap rounded-lg"
+                                                            className="w-full px-3 py-2.5 text-left text-xs font-medium text-gray-700 hover:bg-green-50 rounded-lg"
                                                         >
                                                             Approve as Super Admin
                                                         </button>
                                                     </div>
                                                 )}
                                             </div>
+
+                                            <button
+                                                onClick={() => handleDecision(req.id, req.name, 'rejected')}
+                                                disabled={processingId === req.id}
+                                                className="px-4 py-2 text-xs font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                {processingId === req.id && processingAction === 'rejected'
+                                                    ? 'Rejecting...'
+                                                    : 'Reject'}
+                                            </button>
                                         </>
                                     ) : req.status === 'rejected' ? (
                                         <button
                                             onClick={() => handleReopen(req.id, req.name)}
                                             disabled={processingId === req.id}
-                                            className="px-3 py-1.5 text-xs font-semibold text-green-700 border border-green-200 rounded-lg hover:bg-green-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            className="px-4 py-2 text-xs font-semibold text-green-700 border border-green-200 rounded-lg hover:bg-green-50 disabled:opacity-50"
                                         >
                                             {processingId === req.id && processingAction === 'reopened'
                                                 ? 'Reopening...'
                                                 : 'Reopen Application'}
                                         </button>
                                     ) : (
-                                        <span className="text-xs font-semibold text-green-700">
-                                            {req.role === 'super_admin' ? 'Super Admin' : 'Admin'}
-                                        </span>
+                                        <>
+                                            {req.role === 'super_admin' && !req.invitation_completed_at && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => handleResendSetupLink(req)}
+                                                    disabled={
+                                                        resendingSetupLinkId !== null ||
+                                                        deletingAdminId !== null ||
+                                                        processingId !== null
+                                                    }
+                                                    className="px-4 py-2 text-xs font-semibold text-white bg-[#2E7D32] rounded-lg hover:bg-[#256629] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                                                >
+                                                    {resendingSetupLinkId === req.id
+                                                        ? 'Sending...'
+                                                        : 'Resend Setup Link'}
+                                                </button>
+                                            )}
+
+                                            <button
+                                                type="button"
+                                                onClick={() => handleDeleteAdmin(req)}
+                                                disabled={
+                                                    deletingAdminId !== null ||
+                                                    resendingSetupLinkId !== null ||
+                                                    processingId !== null
+                                                }
+                                                className="px-4 py-2 text-xs font-semibold text-red-600 border border-red-200 rounded-lg hover:bg-red-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                                            >
+                                                {deletingAdminId === req.id
+                                                    ? 'Deleting...'
+                                                    : 'Delete Account'}
+                                            </button>
+                                        </>
                                     )}
                                 </div>
                             </div>

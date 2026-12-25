@@ -1,5 +1,31 @@
 const AdminApprovalModel = require('../models/adminApprovalModel');
 const supabase = require('../config/supabase');
+// Convert system errors into user-friendly messages.
+const getFriendlyErrorMessage = (error, fallback) => {
+    const message = String(error?.message || '').toLowerCase();
+    const code = error?.code;
+
+    // Invalid account ID.
+    if (message.includes('expected parameter to be uuid')) {
+        return 'This account could not be verified. Please contact the system administrator.';
+    }
+
+    // Supabase Auth account does not exist.
+    if (message.includes('user not found')) {
+        return 'The account could not be found. It may have already been deleted.';
+    }
+
+    // Network or connection issues.
+    if (
+        message.includes('fetch failed') ||
+        message.includes('network') ||
+        message.includes('timeout')
+    ) {
+        return 'Unable to connect to the server. Please check your connection and try again.';
+    }
+
+    return fallback;
+};
 
 // Verify that the current user is an approved Super Admin.
 const verifySuperAdmin = async (req) => {
@@ -14,6 +40,9 @@ const verifySuperAdmin = async (req) => {
 
     const { data: authData, error: authError } =
         await supabase.auth.getUser(token);
+    if (authError) {
+        console.error('Supabase getUser error:', authError);
+    }
 
     if (authError || !authData?.user) {
         return { error: 'Invalid or expired session.', status: 401 };
@@ -150,7 +179,10 @@ exports.updateAdminRequestDecision = async (req, res) => {
         console.error('Admin approval error:', error);
 
         return res.status(500).json({
-            error: 'Unable to process admin request.'
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to update this application. Please refresh and try again.'
+            )
         });
     }
 };
@@ -211,7 +243,10 @@ exports.reopenAdminRequest = async (req, res) => {
         console.error('Reopen application error:', error);
 
         return res.status(500).json({
-            error: 'Unable to reopen application.'
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to reopen this application. Please try again.'
+            )
         });
     }
 };
@@ -292,8 +327,13 @@ exports.createSuperAdmin = async (req, res) => {
             );
 
         if (inviteError) {
+            console.error('Supabase invitation error:', inviteError);
+
             return res.status(400).json({
-                error: inviteError.message
+                error: getFriendlyErrorMessage(
+                    inviteError,
+                    'Unable to send the invitation email. Please check the email address and try again.'
+                )
             });
         }
 
@@ -341,7 +381,10 @@ exports.createSuperAdmin = async (req, res) => {
         }
 
         return res.status(500).json({
-            error: 'Unable to create the Super Admin account.'
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to create the Super Admin account. Please check the details and try again.'
+            )
         });
     }
 };
@@ -370,7 +413,10 @@ exports.getAdminApplications = async (req, res) => {
         console.error('Get admin applications error:', error);
 
         return res.status(500).json({
-            error: 'Unable to retrieve admin applications.'
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to load admin applications. Please refresh and try again.'
+            )
         });
     }
 };
@@ -461,7 +507,293 @@ exports.completeSuperAdminInvitation = async (req, res) => {
         console.error('Complete Super Admin invitation error:', error);
 
         return res.status(500).json({
-            error: 'Unable to complete the Super Admin invitation.'
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to complete your account setup. Please try again.'
+            )
+        });
+    }
+};
+
+// Delete an Admin or Super Admin account.
+exports.deleteAdminAccount = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!id) {
+            return res.status(400).json({
+                error: 'Invalid admin account ID.'
+            });
+        }
+
+        // 1. Verify the current Super Admin.
+        const auth = await verifySuperAdmin(req);
+
+        if (auth.error) {
+            return res.status(auth.status).json({
+                error: auth.error
+            });
+        }
+
+        // 2. Prevent deleting the currently logged-in account.
+        if (id === auth.reviewer.id) {
+            return res.status(400).json({
+                error: 'You cannot delete your own account.'
+            });
+        }
+
+        // 3. Find the target admin profile.
+        const { data: target, error: targetError } =
+            await AdminApprovalModel.getAdminProfileById(id);
+
+        if (targetError) throw targetError;
+
+        if (!target) {
+            return res.status(404).json({
+                error: 'Admin account not found.'
+            });
+        }
+
+        // 4. Prevent deleting the last approved Super Admin.
+        if (
+            target.role === 'super_admin' &&
+            target.status === 'approved'
+        ) {
+            const { count, error: countError } =
+                await AdminApprovalModel.countApprovedSuperAdmins();
+
+            if (countError) throw countError;
+
+            if (count <= 1) {
+                return res.status(409).json({
+                    error: 'Cannot delete the last approved Super Admin.'
+                });
+            }
+        }
+
+        // 5. Check whether the ID is a valid UUID before querying Supabase Auth.
+        const isUUID =
+            /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id);
+
+        let authUserData = null;
+
+        if (isUUID) {
+            const { data, error: lookupError } =
+                await supabase.auth.admin.getUserById(id);
+
+            if (lookupError && lookupError.status !== 404) {
+                throw lookupError;
+            }
+
+            authUserData = data;
+        }
+        // 6. Delete the Auth User if it still exists.
+        if (authUserData?.user) {
+            const { error: deleteAuthError } =
+                await supabase.auth.admin.deleteUser(id);
+
+            if (deleteAuthError) throw deleteAuthError;
+        }
+
+        // 7. Delete the Admin Profile.
+        const { data: deletedProfile, error: profileError } =
+            await AdminApprovalModel.deleteAdminProfile(id);
+
+        if (profileError) throw profileError;
+
+        if (!deletedProfile) {
+            return res.status(409).json({
+                error: 'Admin profile could not be deleted.'
+            });
+        }
+
+        return res.status(200).json({
+            message: `${target.name}'s admin account has been deleted successfully.`,
+            deletedId: id
+        });
+
+    } catch (error) {
+        console.error('Delete admin account error:', error);
+
+        const message = String(error?.message || '').toLowerCase();
+
+        return res.status(500).json({
+            error:
+                error?.code === '23503' || message.includes('foreign key')
+                    ? 'This account is linked to other records and cannot be deleted.'
+                    : getFriendlyErrorMessage(
+                        error,
+                        'Unable to delete this account. Please check the account details and try again.'
+                    )
+        });
+    }
+};
+
+// Resend the password setup link to an invited Super Admin.
+exports.resendSuperAdminSetupLink = async (req, res) => {
+    try {
+        const { id } = req.params;
+
+        if (!id) {
+            return res.status(400).json({
+                error: 'Invalid Super Admin account ID.'
+            });
+        }
+
+        // 1. Verify the current user is an approved Super Admin.
+        const auth = await verifySuperAdmin(req);
+
+        if (auth.error) {
+            return res.status(auth.status).json({
+                error: auth.error
+            });
+        }
+
+        // 2. Retrieve the target profile.
+        const { data: target, error: targetError } =
+            await AdminApprovalModel.getAdminProfileById(id);
+
+        if (targetError) throw targetError;
+
+        if (!target) {
+            return res.status(404).json({
+                error: 'Super Admin account not found.'
+            });
+        }
+
+        // 3. Only approved Super Admin accounts are eligible.
+        if (
+            target.role !== 'super_admin' ||
+            target.status !== 'approved'
+        ) {
+            return res.status(400).json({
+                error: 'Only approved Super Admin accounts are eligible.'
+            });
+        }
+
+        // 4. Prevent resending after password setup is completed.
+        if (target.invitation_completed_at) {
+            return res.status(409).json({
+                error: 'This Super Admin has already completed account setup.'
+            });
+        }
+
+        // 5. Check the invitation redirect URL.
+        const redirectTo = process.env.ADMIN_INVITE_REDIRECT_URL;
+
+        if (!redirectTo) {
+            return res.status(500).json({
+                error: 'Admin invitation redirect URL is not configured.'
+            });
+        }
+
+        // 6. Confirm the existing Supabase Auth User still exists.
+        const { data: authUserData, error: lookupError } =
+            await supabase.auth.admin.getUserById(id);
+
+        if (lookupError) {
+            if (lookupError.status === 404) {
+                return res.status(404).json({
+                    error: 'Supabase Auth account not found.'
+                });
+            }
+
+            throw lookupError;
+        }
+
+        if (!authUserData?.user) {
+            return res.status(404).json({
+                error: 'Supabase Auth account not found.'
+            });
+        }
+
+        // 7. Generate a new recovery link for the existing account.
+        const { data: linkData, error: linkError } =
+            await supabase.auth.admin.generateLink({
+                type: 'recovery',
+                email: target.email,
+                options: {
+                    redirectTo
+                }
+            });
+
+        if (linkError) throw linkError;
+
+        const actionLink = linkData?.properties?.action_link;
+
+        if (!actionLink) {
+            throw new Error('Supabase did not return a recovery link.');
+        }
+
+        // 8. Escape the recipient's name before inserting it into HTML.
+        const safeName = String(target.name || 'Super Admin')
+            .replace(/[&<>"']/g, (char) => ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;'
+            })[char]);
+
+        // 9. Send the setup link through Resend.
+        const { sendEmail } = require('../services/emailService');
+
+        await sendEmail({
+            to: target.email,
+            subject: 'Set Up Your Zero Hunger UM Super Admin Account',
+            html: `
+                <div style="font-family: Arial, sans-serif; line-height: 1.6;">
+                    <h2>Zero Hunger UM</h2>
+                    <p>Hello ${safeName},</p>
+                    <p>
+                        You have been invited to access the
+                        Zero Hunger UM Admin Dashboard as a Super Admin.
+                    </p>
+                    <p>
+                        Please use the button below to set up your password.
+                    </p>
+                    <p>
+                        <a href="${actionLink}"
+                           style="display:inline-block;padding:12px 20px;
+                           background-color:#166534;color:#ffffff;
+                           text-decoration:none;border-radius:6px;">
+                            Set Up Password
+                        </a>
+                    </p>
+                    <p>
+                        If you did not expect this email, you can ignore it.
+                    </p>
+                    <p>Zero Hunger UM Admin Team</p>
+                </div>
+            `,
+            text: `Hello ${target.name || 'Super Admin'},
+
+You have been invited to access the Zero Hunger UM Admin Dashboard as a Super Admin.
+
+Use this link to set up your password:
+${actionLink}
+
+If you did not expect this email, you can ignore it.
+
+Zero Hunger UM Admin Team`
+        });
+
+        // Do not update invitation_completed_at here.
+        // It is updated only after the recipient successfully sets a password.
+
+        return res.status(200).json({
+            message: 'Password setup link has been sent successfully.',
+            emailSent: true
+        });
+
+    } catch (error) {
+        console.error('Resend Super Admin setup link error:', error);
+
+        return res.status(500).json({
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to resend the password setup link. Please try again.'
+            )
         });
     }
 };
