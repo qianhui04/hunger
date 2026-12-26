@@ -1,6 +1,5 @@
 class ReportModel {
 
-
     static async getOverallSummary(supabase, startDate, endDate) {
         // 1. Convert the selected dates to Malaysia local-day boundaries.
         const start = new Date(

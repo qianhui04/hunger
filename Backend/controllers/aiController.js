@@ -50,8 +50,6 @@ exports.handleNewAbuseReport = async (req, res) => {
     }
 };
 
-
-
 exports.handleManualAnalysis = async (req, res) => {
     try {
         const { ticketId } = req.params;

@@ -23,7 +23,9 @@ export function ProtectedRoute({ allowedRoles }: ProtectedRouteProps) {
             timeoutId = setTimeout(async () => {
                 alert("Session expired due to inactivity. Please log in again.");
 
-                await supabase.auth.signOut();
+                await supabase.auth.signOut({
+                    scope: 'local',
+                });
                 navigate('/login', { replace: true });
             }, timeoutInMinutes * 60 * 1000);
         };

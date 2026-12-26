@@ -552,6 +552,101 @@ exports.completeSuperAdminInvitation = async (req, res) => {
     }
 };
 
+
+// Verify the identity and eligibility of a Super Admin invitation.
+exports.verifySuperAdminInvitation = async (req, res) => {
+    try {
+        // 1. Extract the invitation session token.
+        const authorization = req.headers.authorization || '';
+        const token = authorization.startsWith('Bearer ')
+            ? authorization.slice(7)
+            : null;
+
+        if (!token) {
+            return res.status(401).json({
+                error: 'Authentication required.'
+            });
+        }
+
+        // 2. Verify the Supabase Auth session.
+        const { data: authData, error: authError } =
+            await supabase.auth.getUser(token);
+
+        if (authError || !authData?.user) {
+            return res.status(401).json({
+                error: 'Invalid or expired invitation session.'
+            });
+        }
+
+        const authUser = authData.user;
+
+        // 3. Retrieve the profile belonging to this Auth User.
+        const { data: profile, error: profileError } =
+            await supabase
+                .from('admin_profiles')
+                .select(
+                    'id, email, role, status, invitation_completed_at'
+                )
+                .eq('id', authUser.id)
+                .maybeSingle();
+
+        if (profileError) throw profileError;
+
+        if (!profile) {
+            return res.status(404).json({
+                error: 'Admin profile not found.'
+            });
+        }
+
+        // 4. Verify that the Auth User matches the profile.
+        if (
+            profile.id !== authUser.id ||
+            profile.email?.toLowerCase() !==
+            authUser.email?.toLowerCase()
+        ) {
+            return res.status(403).json({
+                error: 'The invitation session does not match this account.'
+            });
+        }
+
+        // 5. Only approved Super Admins can complete invitations.
+        if (
+            profile.role !== 'super_admin' ||
+            profile.status !== 'approved'
+        ) {
+            return res.status(403).json({
+                error: 'This account is not eligible for Super Admin invitation setup.'
+            });
+        }
+
+        // 6. Prevent accounts that have already completed setup.
+        if (profile.invitation_completed_at) {
+            return res.status(409).json({
+                error: 'This Super Admin invitation has already been completed.'
+            });
+        }
+
+        // 7. Return only the minimum identity information.
+        return res.status(200).json({
+            valid: true,
+            user: {
+                id: profile.id,
+                email: profile.email
+            }
+        });
+
+    } catch (error) {
+        console.error('Verify Super Admin invitation error:', error);
+
+        return res.status(500).json({
+            error: getFriendlyErrorMessage(
+                error,
+                'Unable to verify your invitation. Please try again.'
+            )
+        });
+    }
+};
+
 // Delete an Admin or Super Admin account.
 exports.deleteAdminAccount = async (req, res) => {
     try {

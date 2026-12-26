@@ -74,3 +74,18 @@ export const getAuthenticatedSupabase = async () => {
         );
     }
 };
+
+export const invitationSupabase = createClient(
+    supabaseUrl,
+    supabaseAnonKey,
+    {
+        auth: {
+            persistSession: true,
+            autoRefreshToken: true,
+            detectSessionInUrl: false,
+            flowType: 'implicit',
+            storageKey: 'zero-hunger-um-invitation-auth-token',
+            storage: localStorage,
+        },
+    }
+);

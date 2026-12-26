@@ -1,14 +1,34 @@
-
-import { useEffect, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { invitationSupabase } from '../lib/supabaseClient';
 import { Loader2, ArrowLeft, CheckCircle } from 'lucide-react';
-import { supabase } from '../lib/supabaseClient';
 import { PasswordInput } from '@/components/PasswordInput';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
+const INVITATION_FINGERPRINT_KEY =
+    'zero-hunger-um-invitation-fingerprint';
+
+const getTokenFingerprint = async (token: string) => {
+    const encodedToken = new TextEncoder().encode(token);
+
+    const hashBuffer = await crypto.subtle.digest(
+        'SHA-256',
+        encodedToken
+    );
+
+    return Array.from(new Uint8Array(hashBuffer))
+        .map(byte => byte.toString(16).padStart(2, '0'))
+        .join('');
+};
+
 export function SetPassword() {
     const navigate = useNavigate();
+
+    const [searchParams] = useSearchParams();
+
+    const tokenHash = searchParams.get('token_hash');
+    const invitationType = searchParams.get('type');
 
     const [newPassword, setNewPassword] = useState('');
     const [confirmPassword, setConfirmPassword] = useState('');
@@ -25,47 +45,211 @@ export function SetPassword() {
     // but the backend invitation-completion request failed.
     const [passwordUpdated, setPasswordUpdated] = useState(false);
 
+    const invitationCheckPromise = useRef<{
+        key: string;
+        promise: Promise<{ valid: boolean; error: string }>;
+    } | null>(null);
+
     useEffect(() => {
         let mounted = true;
 
-        const checkInviteSession = async () => {
+        const checkInviteSession = async (): Promise<{
+            valid: boolean;
+            error: string;
+        }> => {
             try {
-                const { data, error } = await supabase.auth.getSession();
+                let session = null;
 
-                if (!mounted) return;
+                // Case 1: The URL contains an invitation token.
+                if (tokenHash) {
+                    if (
+                        !['invite', 'recovery'].includes(
+                            invitationType || ''
+                        )
+                    ) {
+                        throw new Error(
+                            'This invitation link is invalid.'
+                        );
+                    }
 
-                if (error || !data.session) {
-                    setValidInvite(false);
-                    setErrorMessage(
-                        'Your invitation session is invalid or has expired. Please ask a Super Admin to send a new invitation.'
+                    const fingerprint =
+                        await getTokenFingerprint(tokenHash);
+
+                    const savedFingerprint = localStorage.getItem(
+                        INVITATION_FINGERPRINT_KEY
                     );
-                    setCheckingLink(false);
-                    return;
+
+                    const {
+                        data: { session: existingSession },
+                        error: sessionError,
+                    } = await invitationSupabase.auth.getSession();
+
+                    if (sessionError) throw sessionError;
+
+                    if (
+                        existingSession &&
+                        savedFingerprint === fingerprint
+                    ) {
+                        // Reuse the existing invitation session.
+                        session = existingSession;
+
+                    } else {
+                        // Clear the previous invitation session.
+                        await invitationSupabase.auth.signOut({
+                            scope: 'local',
+                        });
+
+                        localStorage.removeItem(
+                            INVITATION_FINGERPRINT_KEY
+                        );
+
+                        // Verify the new invitation token.
+                        const { data, error: verifyError } =
+                            await invitationSupabase.auth.verifyOtp({
+                                token_hash: tokenHash,
+                                type: invitationType as
+                                    'invite' | 'recovery',
+                            });
+
+                        if (verifyError) throw verifyError;
+
+                        session = data.session;
+
+                        if (!session) {
+                            throw new Error(
+                                'Unable to establish your invitation session.'
+                            );
+                        }
+
+                        localStorage.setItem(
+                            INVITATION_FINGERPRINT_KEY,
+                            fingerprint
+                        );
+                    }
+
+                } else {
+                    // Case 2: Restore the existing invitation session.
+                    const {
+                        data: { session: existingSession },
+                        error: sessionError,
+                    } = await invitationSupabase.auth.getSession();
+
+                    if (sessionError) throw sessionError;
+
+                    session = existingSession;
                 }
 
-                setValidInvite(true);
-                setErrorMessage('');
-                setCheckingLink(false);
+                if (!session) {
+                    throw new Error(
+                        'Your invitation session is invalid or has expired. Please ask a Super Admin to send a new invitation.'
+                    );
+                }
 
-            } catch (error) {
-                console.error('Invitation verification error:', error);
 
-                if (!mounted) return;
+                // Verify the authenticated user and invitation session.
+                const {
+                    data: { user: authUser },
+                    error: userError,
+                } = await invitationSupabase.auth.getUser();
 
-                setValidInvite(false);
-                setErrorMessage(
-                    'Unable to verify your invitation. Please try again.'
+                if (userError || !authUser) {
+                    throw new Error(
+                        'Unable to verify your invitation account.'
+                    );
+                }
+
+                // Retrieve the current invitation session.
+                const {
+                    data: { session: currentSession },
+                    error: currentSessionError,
+                } = await invitationSupabase.auth.getSession();
+
+                if (currentSessionError) throw currentSessionError;
+
+                if (!currentSession?.access_token) {
+                    throw new Error(
+                        'Your invitation session has expired. Please request a new invitation.'
+                    );
+                }
+
+                if (!API_BASE_URL) {
+                    throw new Error(
+                        'Backend API URL is not configured. Please contact the administrator.'
+                    );
+                }
+
+                // Verify the Super Admin invitation through the Backend.
+                const response = await fetch(
+                    `${API_BASE_URL}/api/admin-management/super-admin/verify-invitation`,
+                    {
+                        method: 'GET',
+                        headers: {
+                            Authorization: `Bearer ${currentSession.access_token}`,
+                        },
+                    }
                 );
-                setCheckingLink(false);
+
+                const result = await response.json().catch(() => ({}));
+
+                if (!response.ok || !result.valid) {
+                    throw new Error(
+                        result.error ||
+                        'This invitation is invalid or has already been completed. Please contact a Super Admin.'
+                    );
+                }
+
+                // Ensure the verified Backend identity matches the Auth User.
+                if (result.user?.id !== authUser.id) {
+                    throw new Error(
+                        'The invitation session does not match this account.'
+                    );
+                }
+
+                return {
+                    valid: true,
+                    error: '',
+                };
+
+            } catch (error: any) {
+                console.error(
+                    'Invitation verification error:',
+                    error
+                );
+
+                return {
+                    valid: false,
+                    error:
+                        error.message ||
+                        'Unable to verify your invitation. Please request a new invitation.',
+                };
             }
         };
 
-        checkInviteSession();
+        const key = `${tokenHash || ''}:${invitationType || ''}`;
+
+        // Reuse the same Promise if React Strict Mode runs the effect again.
+        if (
+            !invitationCheckPromise.current ||
+            invitationCheckPromise.current.key !== key
+        ) {
+            invitationCheckPromise.current = {
+                key,
+                promise: checkInviteSession(),
+            };
+        }
+
+        invitationCheckPromise.current.promise.then(result => {
+            if (!mounted) return;
+
+            setValidInvite(result.valid);
+            setErrorMessage(result.error);
+            setCheckingLink(false);
+        });
 
         return () => {
             mounted = false;
         };
-    }, []);
+    }, [tokenHash, invitationType]);
 
     const handleSubmit = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -94,11 +278,10 @@ export function SetPassword() {
         setSaving(true);
 
         try {
-            // Step 1: Update the Supabase password.
-            // Skip this step when retrying a failed backend request.
+            // Step 1: Update the password.
             if (!passwordUpdated) {
                 const { error: passwordError } =
-                    await supabase.auth.updateUser({
+                    await invitationSupabase.auth.updateUser({
                         password: newPassword,
                     });
 
@@ -107,17 +290,17 @@ export function SetPassword() {
                 setPasswordUpdated(true);
             }
 
-            // Step 2: Retrieve the latest authenticated session.
+            // Step 2: Retrieve the latest invitation session.
             const {
                 data: { session },
                 error: sessionError,
-            } = await supabase.auth.getSession();
+            } = await invitationSupabase.auth.getSession();
 
             if (sessionError) throw sessionError;
 
             if (!session?.access_token) {
                 throw new Error(
-                    'Your invitation session has expired. Please sign in again or request a new invitation.'
+                    'Your invitation session has expired. Please request a new invitation.'
                 );
             }
 
@@ -127,7 +310,7 @@ export function SetPassword() {
                 );
             }
 
-            // Step 3: Tell the backend that the invitation is completed.
+            // Step 3: Complete the invitation in the backend.
             const response = await fetch(
                 `${API_BASE_URL}/api/admin-management/super-admin/complete-invitation`,
                 {
@@ -141,9 +324,8 @@ export function SetPassword() {
 
             const result = await response.json().catch(() => ({}));
 
-            // A previous request may have completed successfully even
-            // if the frontend did not receive its response.
-            const responseMessage = result.message || result.error || '';
+            const responseMessage =
+                result.message || result.error || '';
 
             const alreadyCompleted =
                 response.status === 409 &&
@@ -156,18 +338,33 @@ export function SetPassword() {
                 );
             }
 
-            // Step 4: Only sign out after backend confirmation.
-            const { error: signOutError } =
-                await supabase.auth.signOut();
+            // Step 4: Clear the invitation session.
+            try {
+                const { error: signOutError } =
+                    await invitationSupabase.auth.signOut({
+                        scope: 'local',
+                    });
 
-            if (signOutError) {
-                console.error(
-                    'Sign out after invitation completion failed:',
-                    signOutError
+                if (signOutError) {
+                    console.error(
+                        'Invitation session cleanup failed:',
+                        signOutError
+                    );
+                }
+            } finally {
+                localStorage.removeItem(
+                    INVITATION_FINGERPRINT_KEY
                 );
             }
 
-            // Step 5: Show success only after completion.
+            // Step 5: Remove invitation token from the URL.
+            window.history.replaceState(
+                {},
+                document.title,
+                '/set-password'
+            );
+
+            // Step 6: Display success.
             setSuccess(true);
 
         } catch (error: any) {

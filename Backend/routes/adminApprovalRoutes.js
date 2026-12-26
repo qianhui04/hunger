@@ -24,6 +24,16 @@ router.post(
     adminApprovalController.createSuperAdmin
 );
 
+router.get(
+    '/admin-management/super-admin/verify-invitation',
+    adminApprovalController.verifySuperAdminInvitation
+);
+
+router.post(
+    '/admin-management/super-admin/complete-invitation',
+    adminApprovalController.completeSuperAdminInvitation
+);
+
 router.post(
     '/admin-management/super-admin/complete-invitation',
     adminApprovalController.completeSuperAdminInvitation

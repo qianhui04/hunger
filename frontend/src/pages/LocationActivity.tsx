@@ -742,9 +742,6 @@ export function LocationActivity() {
                       ? totals.fulfillmentTotal / totals.fulfillmentCount
                       : 0;
 
-                  console.log('CLUSTER TOTALS:', totals);
-                  console.log('CLUSTER AVERAGE:', averageFulfillment);
-
                   // Determine cluster colour.
                   const clusterClass =
                     averageFulfillment >= 70

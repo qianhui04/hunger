@@ -1,1 +1,21 @@
-node_modules
+# Dependencies
+node_modules/
+
+# Environment variables and secrets
+.env
+.env.*
+!.env.example
+
+# Frontend build output
+dist/
+
+# Test reports and execution artifacts
+playwright-report/
+test-results/
+
+# Test coverage
+coverage/
+
+# Logs
+*.log
+npm-debug.log*

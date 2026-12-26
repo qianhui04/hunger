@@ -1,4 +1,3 @@
-
 const AbuseSafetyModel = require('../models/abuseSafetyModel');
 
 exports.getAllTickets = async (req, res) => {
