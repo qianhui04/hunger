@@ -120,3 +120,29 @@ exports.deleteAdminProfile = async (id) => {
         .select('id')
         .maybeSingle();
 };
+
+// Check whether an email is already in the Super Admin registry.
+exports.getSuperAdminRegistryByEmail = async (email) => {
+    return await supabase
+        .from('super_admin_registry')
+        .select('email')
+        .eq('email', email)
+        .maybeSingle();
+};
+
+// Add an email to the Super Admin registry.
+exports.addSuperAdminToRegistry = async (email) => {
+    return await supabase
+        .from('super_admin_registry')
+        .insert({ email: email.toLowerCase() })
+        .select('email')
+        .single();
+};
+
+// Remove an email added by the current invitation process.
+exports.removeSuperAdminFromRegistry = async (email) => {
+    return await supabase
+        .from('super_admin_registry')
+        .delete()
+        .eq('email', email.toLowerCase());
+};

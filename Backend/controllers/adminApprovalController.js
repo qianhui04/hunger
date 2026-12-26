@@ -254,9 +254,11 @@ exports.reopenAdminRequest = async (req, res) => {
 // Manually create a Super Admin and send a secure invitation.
 exports.createSuperAdmin = async (req, res) => {
     let invitedUserId = null;
+    let registryAddedByThisRequest = false;
+    let normalizedEmail = null;
 
     try {
-        // 1. Verify the person making this request.
+        // 1. Verify the current user is an approved Super Admin.
         const auth = await verifySuperAdmin(req);
 
         if (auth.error) {
@@ -281,7 +283,7 @@ exports.createSuperAdmin = async (req, res) => {
             });
         }
 
-        const normalizedEmail = email.toLowerCase().trim();
+        normalizedEmail = email.toLowerCase().trim();
 
         if (
             !normalizedEmail.endsWith('@um.edu.my') &&
@@ -292,9 +294,7 @@ exports.createSuperAdmin = async (req, res) => {
             });
         }
 
-        // 3. Require the invitation redirect URL.
-        const inviteRedirectUrl =
-            process.env.ADMIN_INVITE_REDIRECT_URL;
+        const inviteRedirectUrl = process.env.ADMIN_INVITE_REDIRECT_URL;
 
         if (!inviteRedirectUrl) {
             return res.status(500).json({
@@ -314,7 +314,31 @@ exports.createSuperAdmin = async (req, res) => {
             });
         }
 
-        // 5. Create the Supabase Auth account and send an invitation.
+        // 5. Check whether the email is already authorised.
+        const {
+            data: existingRegistryEntry,
+            error: registryLookupError
+        } = await AdminApprovalModel.getSuperAdminRegistryByEmail(
+            normalizedEmail
+        );
+
+        if (registryLookupError) throw registryLookupError;
+
+        // 6. Add the email to the registry if it does not already exist.
+        // The database trigger uses this registry to assign
+        // super_admin / approved during profile insertion.
+        if (!existingRegistryEntry) {
+            const { error: registryInsertError } =
+                await AdminApprovalModel.addSuperAdminToRegistry(
+                    normalizedEmail
+                );
+
+            if (registryInsertError) throw registryInsertError;
+
+            registryAddedByThisRequest = true;
+        }
+
+        // 7. Create the Supabase Auth account.
         const { data: inviteData, error: inviteError } =
             await supabase.auth.admin.inviteUserByEmail(
                 normalizedEmail,
@@ -329,34 +353,31 @@ exports.createSuperAdmin = async (req, res) => {
         if (inviteError) {
             console.error('Supabase invitation error:', inviteError);
 
-            return res.status(400).json({
-                error: getFriendlyErrorMessage(
-                    inviteError,
-                    'Unable to send the invitation email. Please check the email address and try again.'
-                )
-            });
-        }
+            const error = new Error(inviteError.message);
 
-        if (!inviteData?.user) {
-            return res.status(500).json({
-                error: 'Unable to create the invited Auth account.'
-            });
+            error.friendlyMessage =
+                inviteError.code === 'over_email_send_rate_limit'
+                    ? 'Email rate limit exceeded. Please try again later.'
+                    : getFriendlyErrorMessage(
+                        inviteError,
+                        'Unable to send the invitation email. Please check the email address and try again.'
+                    );
+
+            throw error;
         }
 
         invitedUserId = inviteData.user.id;
 
-        // 6. Create the approved Super Admin profile.
-        const { data: profile, error: profileError } =
+        // 8. Create the approved Super Admin profile.
+        // The BEFORE INSERT trigger will recognise the registry email.
+        // createSuperAdminProfile returns the profile object directly.
+        const profile =
             await AdminApprovalModel.createSuperAdminProfile({
                 id: invitedUserId,
                 email: normalizedEmail,
                 name: name.trim(),
                 studentId: studentId.trim()
             });
-
-        if (profileError) {
-            throw profileError;
-        }
 
         return res.status(201).json({
             message: 'Super Admin account created. An invitation email has been sent.',
@@ -367,24 +388,40 @@ exports.createSuperAdmin = async (req, res) => {
     } catch (error) {
         console.error('Create Super Admin error:', error);
 
-        // Roll back the newly invited Auth account if profile creation failed.
+        // 9. Roll back only resources created by this request.
         if (invitedUserId) {
             const { error: rollbackError } =
                 await supabase.auth.admin.deleteUser(invitedUserId);
 
             if (rollbackError) {
                 console.error(
-                    'Super Admin creation rollback failed:',
+                    'Super Admin Auth rollback failed:',
                     rollbackError
                 );
             }
         }
 
-        return res.status(500).json({
-            error: getFriendlyErrorMessage(
-                error,
-                'Unable to create the Super Admin account. Please check the details and try again.'
-            )
+        // Never remove a registry entry that existed before this request.
+        if (registryAddedByThisRequest && normalizedEmail) {
+            const { error: registryRollbackError } =
+                await AdminApprovalModel.removeSuperAdminFromRegistry(
+                    normalizedEmail
+                );
+
+            if (registryRollbackError) {
+                console.error(
+                    'Super Admin registry rollback failed:',
+                    registryRollbackError
+                );
+            }
+        }
+
+        return res.status(error.statusCode || 500).json({
+            error: error.friendlyMessage ||
+                getFriendlyErrorMessage(
+                    error,
+                    'Unable to create the Super Admin account. Please check the details and try again.'
+                )
         });
     }
 };
@@ -605,6 +642,23 @@ exports.deleteAdminAccount = async (req, res) => {
             return res.status(409).json({
                 error: 'Admin profile could not be deleted.'
             });
+        }
+
+        // 8. Remove Super Admin authorisation from the registry.
+        if (target.role === 'super_admin') {
+            const { error: registryError } =
+                await AdminApprovalModel.removeSuperAdminFromRegistry(
+                    target.email
+                );
+
+            if (registryError) {
+                console.error(
+                    'Super Admin registry deletion failed:',
+                    registryError
+                );
+
+                throw registryError;
+            }
         }
 
         return res.status(200).json({
