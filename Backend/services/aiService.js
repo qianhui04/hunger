@@ -198,7 +198,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             const text = (responseBody.content || [])
                 .filter(block => block.type === 'text')
                 .map(block => block.text)
-                .join('\\n')
+                .join('\n')
                 .trim();
 
             if (!text) {
@@ -234,8 +234,6 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
 
 const parseJsonResponse = (responseText) => {
     const cleaned = responseText
-        .replace(/^```(?:json)?\\s*/i, '')
-        .replace(/\\s*```$/, '')
         .trim();
 
     try {
