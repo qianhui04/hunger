@@ -4,8 +4,8 @@ const AbuseAIConfigModel = require('../models/abuseAIConfigModel');
 
 const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
 const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
-const MAX_RETRIES = 3;
-const REQUEST_TIMEOUT_MS = 90000;
+const MAX_RETRIES = 1; // Fail over promptly instead of repeatedly waiting on an unavailable provider.
+const REQUEST_TIMEOUT_MS = 30000;
 
 const sleep = (ms) =>
     new Promise(resolve => setTimeout(resolve, ms));
