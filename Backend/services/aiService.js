@@ -1,3 +1,4 @@
+const { GoogleGenAI } = require('@google/genai');
 const AIModel = require('../models/aiModel');
 const AbuseAIConfigModel = require('../models/abuseAIConfigModel');
 
@@ -149,13 +150,19 @@ Return exactly this JSON structure:
   "flaggedSnippets": []
 }`;
 
+const isRetryableProviderError = (error) => {
+    const status = Number(error.status || error.code);
+    const message = error.message || '';
+
+    return [408, 429, 500, 502, 503, 504, 529].includes(status) ||
+        /overloaded|rate limit|temporarily unavailable|timeout|timed out|fetch failed|network error|ECONNRESET|ETIMEDOUT|UNAVAILABLE|RESOURCE_EXHAUSTED/i.test(message);
+};
+
 const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RETRIES) => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
 
     if (!apiKey) {
-        const error = new Error(
-            'ANTHROPIC_API_KEY is not configured. Add the Claude API key to the backend environment.'
-        );
+        const error = new Error('ANTHROPIC_API_KEY is not configured.');
         error.code = 'AI_CONFIGURATION_ERROR';
         throw error;
     }
@@ -173,12 +180,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
                     model: MODEL,
                     max_tokens: 1800,
                     system: systemPrompt,
-                    messages: [
-                        {
-                            role: 'user',
-                            content: userPrompt
-                        }
-                    ]
+                    messages: [{ role: 'user', content: userPrompt }]
                 }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
             });
@@ -188,7 +190,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             if (!response.ok) {
                 const error = new Error(
                     responseBody.error?.message ||
-                    `Claude API request failed with status ${response.status}.`
+                    \`Claude API request failed with status \${response.status}.\`
                 );
                 error.status = response.status;
                 error.code = responseBody.error?.type || 'ANTHROPIC_API_ERROR';
@@ -206,30 +208,87 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             }
 
             return text;
-
         } catch (error) {
-            const status = Number(error.status || error.code);
-            const message = error.message || '';
-
-            const isTemporaryError =
-                [429, 500, 502, 503, 504, 529].includes(status) ||
-                /overloaded|rate limit|temporarily unavailable|timeout|timed out/i.test(message);
-
-            if (!isTemporaryError || attempt === maxRetries) {
+            if (!isRetryableProviderError(error) || attempt === maxRetries) {
                 throw error;
             }
 
             const delay = 2000 * Math.pow(2, attempt - 1);
-
-            console.warn(
-                `Claude request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`
-            );
-
+            console.warn(\`Claude request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`);
             await sleep(delay);
         }
     }
 
     throw new Error('Claude analysis failed after all retry attempts.');
+};
+
+const callGeminiWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RETRIES) => {
+    const apiKey = process.env.GEMINI_API_KEY;
+
+    if (!apiKey) {
+        const error = new Error('GEMINI_API_KEY is not configured.');
+        error.code = 'AI_BACKUP_CONFIGURATION_ERROR';
+        throw error;
+    }
+
+    const gemini = new GoogleGenAI({ apiKey });
+    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+
+    for (let attempt = 1; attempt <= maxRetries; attempt++) {
+        try {
+            const response = await gemini.models.generateContent({
+                model,
+                contents: userPrompt,
+                config: {
+                    systemInstruction: systemPrompt,
+                    responseMimeType: 'application/json'
+                }
+            });
+
+            const text = response.text?.trim();
+
+            if (!text) {
+                throw new Error('Gemini returned an empty response.');
+            }
+
+            return text;
+        } catch (error) {
+            if (!isRetryableProviderError(error) || attempt === maxRetries) {
+                throw error;
+            }
+
+            const delay = 2000 * Math.pow(2, attempt - 1);
+            console.warn(\`Gemini backup request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`);
+            await sleep(delay);
+        }
+    }
+
+    throw new Error('Gemini backup analysis failed after all retry attempts.');
+};
+
+const generateAssessmentWithFallback = async (systemPrompt, userPrompt) => {
+    try {
+        const text = await callClaudeWithRetry(systemPrompt, userPrompt);
+        return { text, provider: 'Claude' };
+    } catch (primaryError) {
+        console.error('Primary AI provider (Claude) failed:', primaryError.message);
+
+        try {
+            const text = await callGeminiWithRetry(systemPrompt, userPrompt);
+            console.warn('AI assessment completed using Gemini backup provider.');
+            return { text, provider: 'Gemini' };
+        } catch (backupError) {
+            console.error('Backup AI provider (Gemini) also failed:', backupError.message);
+
+            const error = new Error(
+                'Both AI providers are currently unavailable. Please try again later.'
+            );
+            error.code = 'AI_PROVIDERS_UNAVAILABLE';
+            error.primaryError = primaryError;
+            error.backupError = backupError;
+            throw error;
+        }
+    }
 };
 
 const parseJsonResponse = (responseText) => {
@@ -334,12 +393,11 @@ class AIService {
 TICKET DATA:
 ${JSON.stringify(analysisInput, null, 2)}`;
 
-            const responseText = await callClaudeWithRetry(
-                SYSTEM_PROMPT,
-                userPrompt
-            );
+            const { text: responseText, provider } =
+                await generateAssessmentWithFallback(SYSTEM_PROMPT, userPrompt);
 
             const result = parseJsonResponse(responseText);
+            result.aiProvider = provider;
 
             const scoreFields = [
                 'reportFrequencyScore',
