@@ -176,6 +176,7 @@ export function AbuseSafety() {
             case 'Chronic Offender': return 'bg-[#FFEBEE] text-[#C62828] border-[#FFCDD2]';
             case 'Suspicious Spike': return 'bg-[#FFF3E0] text-[#EF6C00] border-[#FFE0B2]';
             case 'First Time Flag': return 'bg-[#FFFDE7] text-[#F57F17] border-[#FFF9C4]';
+            case 'Food Safety Concern': return 'bg-[#FFF3E0] text-[#C62828] border-[#FFE0B2]';
             default: return 'bg-gray-100 text-gray-700 border-gray-200';
         }
     };
