@@ -126,13 +126,21 @@ exports.handleManualAnalysis = async (req, res) => {
 
         // Temporary Gemini service errors
         if (
-            [429, 500, 502, 503, 504].includes(upstreamStatus) ||
+            [429, 500, 502, 503, 504, 529].includes(upstreamStatus) ||
             /UNAVAILABLE|RESOURCE_EXHAUSTED|high demand|overloaded/i.test(errorMessage)
         ) {
             return res.status(503).json({
                 success: false,
                 code: 'AI_SERVICE_BUSY',
                 message: 'The AI service is temporarily unavailable.'
+            });
+        }
+
+        if (error.code === 'AI_CONFIGURATION_ERROR') {
+            return res.status(500).json({
+                success: false,
+                code: 'AI_CONFIGURATION_ERROR',
+                message: 'The AI service is not configured correctly.'
             });
         }
 
