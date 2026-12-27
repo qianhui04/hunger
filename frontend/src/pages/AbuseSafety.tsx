@@ -226,6 +226,8 @@ export function AbuseSafety() {
             // AI analysis
             AI_SERVICE_BUSY:
                 'The AI service is currently experiencing high demand. Please try again shortly.',
+            AI_CONFIGURATION_ERROR:
+                'The AI service is not configured correctly. Please contact the system administrator.',
             AI_ANALYSIS_FAILED:
                 'The AI analysis could not be completed. Please try again.',
             AI_INVALID_RESPONSE:
