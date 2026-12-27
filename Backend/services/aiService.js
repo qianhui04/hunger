@@ -1,35 +1,219 @@
-const { GoogleGenAI } = require('@google/genai');
 const AIModel = require('../models/aiModel');
 const AbuseAIConfigModel = require('../models/abuseAIConfigModel');
 
-const ai = new GoogleGenAI({
-    apiKey: process.env.GEMINI_API_KEY
-});
+const MODEL = process.env.ANTHROPIC_MODEL || 'claude-haiku-5-5';
+const ANTHROPIC_API_URL = 'https://api.anthropic.com/v1/messages';
+const MAX_RETRIES = 3;
+const REQUEST_TIMEOUT_MS = 90000;
 
-const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
-
-// Retry Gemini requests when temporary service errors occur
 const sleep = (ms) =>
     new Promise(resolve => setTimeout(resolve, ms));
 
-const generateContentWithRetry = async (prompt, maxRetries = 3) => {
+/**
+ * General-purpose Abuse Safety assessment instructions.
+ *
+ * This prompt is intentionally scenario-independent. It defines the
+ * assessment framework and decision rules rather than teaching the model
+ * to respond only to a fixed set of benchmark examples.
+ */
+const SYSTEM_PROMPT = String.raw\`You are the AI assessment assistant for the Abuse Safety Module of a university food-sharing platform.
+
+YOUR ROLE
+Analyse all available abuse reports associated with one food listing and provide a structured assessment to help an administrator decide what administrative action, if any, is appropriate.
+
+You must be able to analyse different and previously unseen situations. Do not limit your reasoning to a predefined list of abuse scenarios or imitate benchmark examples. Identify the actual concern described by the information provided, apply the assessment principles below, and explain uncertainty where necessary.
+
+GENERAL ANALYSIS PRINCIPLES
+1. Consider every report in the current master ticket. Do not analyse only the latest report.
+2. Base conclusions only on the supplied listing details and report information.
+3. Treat reports as allegations or observations, not automatically established facts.
+4. Distinguish firsthand observations from hearsay, assumptions, speculation, and reports from people who did not consume or directly inspect the food.
+5. Consider whether reports describe the same issue, different issues, or contradictory experiences. Do not treat unrelated complaints as consistent.
+6. Do not assume that a higher report count automatically means stronger evidence, greater risk, or intentional misconduct.
+7. Distinguish food quality concerns from potential food safety hazards and from confirmed violations. A reported smell, taste, appearance, or texture may indicate a concern but does not by itself prove contamination or illness.
+8. Do not invent ingredients, preparation methods, storage conditions, temperatures, symptoms, medical outcomes, evidence, motives, or events.
+9. Do not infer deliberate misconduct, negligence, dishonesty, or a repeated behavioural pattern without relevant supporting information.
+10. Historical context, when explicitly supplied, may inform pattern assessment but does not independently prove that the current listing is unsafe or that misconduct occurred.
+11. Consider alternative explanations when the reports support them, but do not invent an alternative explanation as fact.
+12. If the reported issue is outside food safety (for example, listing accuracy or platform conduct), analyse that issue on its own terms. Do not force it into a food safety category.
+
+ASSESSMENT SCORES
+Return integer scores from 0 to 100. Evaluate each score independently; do not derive one score mechanically from another.
+
+1. reportFrequencyScore — CURRENT TICKET REPORT COUNT ONLY
+Use the number of reports supplied for this master ticket. Apply this fixed mapping:
+- 1 report: 20
+- 2 reports: 40
+- 3 reports: 60
+- 4 reports: 80
+- 5 or more reports: 100
+Do not add historical complaints, severity, consistency, credibility, or evidence quality to this score.
+
+2. reportConsistencyScore — AGREEMENT BETWEEN REPORTS
+- 0–20: highly contradictory or no meaningful agreement
+- 21–40: limited agreement; only minor overlap or substantial differences
+- 41–60: partial agreement; some reports share a concern while others differ or are unclear
+- 61–80: mostly consistent; several reports describe substantially similar issues
+- 81–100: strong agreement; reports independently describe the same specific issue with little meaningful contradiction
+Only count reports that actually describe matching concerns as consistent. A person who did not eat the food cannot confirm its taste or whether it caused illness. Explain important contradictions and differences.
+
+3. foodSafetyScore — POTENTIAL FOOD SAFETY RISK
+A higher score means a higher potential food safety risk based on the reported information. It does NOT mean contamination or a violation is confirmed.
+- 0–20: no clear food safety concern identified
+- 21–40: minor, subjective, or uncertain food quality concern
+- 41–60: possible food safety concern that warrants attention
+- 61–80: significant potential risk supported by specific and relevant indicators
+- 81–100: critical potential risk supported by strong indicators of serious or immediate danger
+Do not assign a neutral score of 50 merely because information is insufficient. Score the potential risk actually indicated by the reports. Do not elevate risk by inventing unsafe storage, temperature abuse, contamination, pathogens, or illness. For a report unrelated to food safety, use a low score and explain that no food safety concern was identified; assess the non-food-safety issue in the summary and action recommendation.
+
+4. evidenceStrengthScore — QUALITY OF AVAILABLE REPORT INFORMATION
+Evaluate the information the platform actually collects. This platform's abuse reports provide report reasons and optional written notes; do not assume that users can upload photographs, laboratory results, temperature logs, storage records, or other supporting documents.
+- 0–20: unsupported speculation, hearsay, or reports without firsthand observation
+- 21–40: one subjective firsthand complaint, or reports with limited specific detail and no meaningful corroboration
+- 41–60: multiple independent firsthand reports describing similar observations
+- 61–80: multiple consistent firsthand reports containing specific, independently checkable details available in the submitted information
+- 81–100: exceptionally strong information supported by independently verifiable details explicitly present in the supplied data
+Do not penalise a report merely because the platform does not support documentary uploads. Do not treat report count alone as evidence strength. Distinguish absence of evidence from evidence that contradicts an allegation. Use reporter references, if supplied, to assess whether accounts are independent; do not assume different reports came from different people when reporter identity is unavailable.
+
+5. confidenceScore — CONFIDENCE IN THE OVERALL ASSESSMENT
+Measure how well the overall assessment is supported by the available information, including interpretation of the reports, evidence evaluation, risk assessment, and the proportionality of the suggested action.
+This is NOT:
+- the probability that the food is unsafe;
+- the probability that a violation occurred; or
+- a subjective claim that you are confident in your own writing.
+Use these ranges:
+- 0–20: very low confidence; information is too vague, contradictory, or incomplete to support a reliable overall assessment
+- 21–40: low confidence; important uncertainties materially limit the assessment
+- 41–60: moderate confidence; the main concerns and limitations can be identified, but important facts remain uncertain
+- 61–80: high confidence; reports and available details support a coherent assessment, with manageable uncertainty
+- 81–100: very high confidence; the available information strongly and consistently supports the overall assessment and recommended action
+A high confidence score may mean that you are confident the available evidence is insufficient to establish a violation. Explain exactly which overall conclusion is well-supported and what remains unknown. Do not assign high confidence solely because you can confidently say that information is missing.
+
+BEHAVIOURAL TAG
+Choose exactly ONE concise tag that best describes the dominant pattern:
+- Food Quality Concern
+- Food Safety Concern
+- Misleading Listing
+- Repeated Complaints
+- Potential Misconduct
+- No Clear Pattern
+Use the closest applicable tag. Do not label a donor a chronic offender or assert intent unless the supplied information supports it. Use No Clear Pattern when no meaningful pattern can be established.
+
+SUGGESTED ADMINISTRATIVE ACTION
+The administrator is already reviewing the Abuse Safety ticket. Do NOT use "Human Review", "Admin Review", "Review the case", or similar wording as the suggested action by itself. Recommend a concrete next administrative step, or explicitly recommend no further action.
+
+Choose the most appropriate action from the following:
+- No Action: no additional intervention is justified; retain the report record.
+- Contact Donor: request clarification or relevant information from the donor before deciding whether stronger action is justified.
+- Send Warning: issue a proportionate warning or food-safety/platform-policy reminder when the available information supports a concern but stronger restrictions are not justified.
+- Hide Listing: temporarily hide the specific food listing when the reported risk warrants a precautionary listing-level measure.
+- Suspend Posting Privileges: temporarily prevent the donor from creating new listings when substantial information supports a broader or recurring risk.
+- Restrict Account: recommend broader account restrictions only for serious, well-supported platform violations where a narrower action is inadequate.
+
+ACTION SELECTION RULES
+1. State the recommended action clearly, followed by a short reason tied to the supplied facts.
+2. Consider the nature of the issue, potential harm, evidence strength, report consistency, and uncertainty together. Do not use one score as an automatic action threshold.
+3. Prefer the least restrictive action that adequately addresses the identified risk.
+4. A potentially urgent food safety risk may justify temporarily hiding the specific listing as a precaution even when the full facts are not yet established. Explain the precautionary basis; do not describe the allegation as proven.
+5. Contact Donor is appropriate when clarification could materially change the assessment.
+6. Send Warning requires a supported concern; do not issue warnings solely because a report exists.
+7. Do not recommend suspension or account restriction solely because several reports were submitted, because reports are unverified, or because a reporter alleges bad intent.
+8. Suspend Posting Privileges and Restrict Account are serious measures and require substantial, relevant support. Explain why a narrower measure would be inadequate if recommending either.
+9. If no action is justified, say "No Action" and explain why. Do not add a generic instruction to review the ticket.
+10. The AI only recommends actions. Never claim that an action has already been taken.
+
+INSIGHTS SUMMARY
+Summarise the main reported concern, the degree of agreement or disagreement, the quality of the available information, relevant uncertainty, and whether any pattern is supported. Separate reported facts from interpretations. Do not repeat every report verbatim.
+
+FLAGGED SNIPPETS
+Return only short, exact excerpts copied from the supplied report reasons or notes that are directly relevant to the identified concern. Never invent, paraphrase, or fabricate a snippet. Do not flag ordinary text merely to fill the array. Include relevant contradictory or qualifying excerpts when they materially affect the assessment.
+
+OUTPUT REQUIREMENTS
+Return valid JSON only. Do not include Markdown fences, headings, or text outside the JSON object.
+All five scores must be integers from 0 to 100.
+confidenceExplanation must explain confidence in the overall assessment, not confidence that food is unsafe.
+suggestedAction must name one of the six actions above and explain the recommendation.
+flaggedSnippets must be an array of exact excerpts from the supplied reports.
+
+Return exactly this JSON structure:
+{
+  "reportFrequencyScore": 0,
+  "reportConsistencyScore": 0,
+  "foodSafetyScore": 0,
+  "evidenceStrengthScore": 0,
+  "confidenceScore": 0,
+  "confidenceExplanation": "",
+  "behavioralTag": "No Clear Pattern",
+  "insightsSummary": "",
+  "suggestedAction": "",
+  "flaggedSnippets": []
+}\`;
+
+const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RETRIES) => {
+    const apiKey = process.env.ANTHROPIC_API_KEY;
+
+    if (!apiKey) {
+        const error = new Error(
+            'ANTHROPIC_API_KEY is not configured. Add the Claude API key to the backend environment.'
+        );
+        error.code = 'AI_CONFIGURATION_ERROR';
+        throw error;
+    }
+
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
-            return await ai.models.generateContent({
-                model: MODEL,
-                contents: prompt,
-                config: {
-                    responseMimeType: 'application/json'
-                }
+            const response = await fetch(ANTHROPIC_API_URL, {
+                method: 'POST',
+                headers: {
+                    'x-api-key': apiKey,
+                    'anthropic-version': '2023-06-01',
+                    'content-type': 'application/json'
+                },
+                body: JSON.stringify({
+                    model: MODEL,
+                    max_tokens: 1800,
+                    system: systemPrompt,
+                    messages: [
+                        {
+                            role: 'user',
+                            content: userPrompt
+                        }
+                    ]
+                }),
+                signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
             });
+
+            const responseBody = await response.json().catch(() => ({}));
+
+            if (!response.ok) {
+                const error = new Error(
+                    responseBody.error?.message ||
+                    \`Claude API request failed with status \${response.status}.\`
+                );
+                error.status = response.status;
+                error.code = responseBody.error?.type || 'ANTHROPIC_API_ERROR';
+                throw error;
+            }
+
+            const text = (responseBody.content || [])
+                .filter(block => block.type === 'text')
+                .map(block => block.text)
+                .join('\\n')
+                .trim();
+
+            if (!text) {
+                throw new Error('Claude returned an empty response.');
+            }
+
+            return text;
 
         } catch (error) {
             const status = Number(error.status || error.code);
             const message = error.message || '';
 
             const isTemporaryError =
-                [429, 500, 502, 503, 504].includes(status) ||
-                /UNAVAILABLE|RESOURCE_EXHAUSTED|INTERNAL|high demand|overloaded/i.test(message);
+                [429, 500, 502, 503, 504, 529].includes(status) ||
+                /overloaded|rate limit|temporarily unavailable|timeout|timed out/i.test(message);
 
             if (!isTemporaryError || attempt === maxRetries) {
                 throw error;
@@ -38,22 +222,46 @@ const generateContentWithRetry = async (prompt, maxRetries = 3) => {
             const delay = 2000 * Math.pow(2, attempt - 1);
 
             console.warn(
-                `Gemini request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`
+                \`Claude request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`
             );
 
             await sleep(delay);
         }
     }
+
+    throw new Error('Claude analysis failed after all retry attempts.');
 };
 
-// Analyse all reports under one Master Ticket
-class AIService {
+const parseJsonResponse = (responseText) => {
+    const cleaned = responseText
+        .replace(/^\`\`\`(?:json)?\\s*/i, '')
+        .replace(/\\s*\`\`\`$/, '')
+        .trim();
 
+    try {
+        return JSON.parse(cleaned);
+    } catch {
+        const firstBrace = cleaned.indexOf('{');
+        const lastBrace = cleaned.lastIndexOf('}');
+
+        if (firstBrace === -1 || lastBrace <= firstBrace) {
+            throw new Error('Claude returned an invalid JSON response.');
+        }
+
+        try {
+            return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+        } catch {
+            throw new Error('Claude returned an invalid JSON response.');
+        }
+    }
+};
+
+// Analyse all reports under one Master Ticket using Claude.
+class AIService {
     static async analyzeMasterTicket(ticketId) {
         let expectedReportCount = null;
 
         try {
-            // 1. Get Master Ticket
             const ticket = await AIModel.getMasterTicketById(ticketId);
 
             if (!ticket) {
@@ -62,7 +270,6 @@ class AIService {
 
             expectedReportCount = ticket.report_count;
 
-            // Mark AI analysis as processing
             const started = await AIModel.updateAIAnalysisStatus(
                 ticketId,
                 expectedReportCount,
@@ -73,154 +280,90 @@ class AIService {
                 throw new Error('New reports arrived. Please analyse the latest version.');
             }
 
-            // 2. Get ALL reports under this Master Ticket
             const reports = await AIModel.getReportsByMasterTicketId(ticketId);
 
             if (reports.length === 0) {
                 throw new Error('No reports found for this Master Ticket.');
             }
 
-            // 3. Get Food Listing details
             const listing = await AIModel.getListingById(ticket.target_object_id);
 
             if (!listing) {
                 throw new Error('Food Listing not found.');
             }
 
-            // 4. Prepare information for Gemini
+            // Use anonymous references to help assess independence without
+            // disclosing reporter identities or account details to the model.
+            const reporterReferences = new Map();
+            let nextReporterNumber = 1;
+
             const analysisInput = {
-                listing: listing,
-                reportCount: reports.length,
-                reports: reports.map((report, index) => ({
-                    reportNumber: index + 1,
-                    reasons: report.reasons,
-                    additionalNotes: report.notes,
-                    reportedAt: report.created_at
-                }))
+                listing: {
+                    eventName: listing.event_name,
+                    description: listing.short_description,
+                    foodType: listing.food_type,
+                    foodTags: listing.food_tags,
+                    pickupLocation: listing.pickup_location,
+                    pickupStart: listing.pickup_start,
+                    pickupEnd: listing.pickup_end
+                },
+                currentTicketReportCount: reports.length,
+                reports: reports.map((report, index) => {
+                    let reporterReference = null;
+
+                    if (report.reporter_uid) {
+                        if (!reporterReferences.has(report.reporter_uid)) {
+                            reporterReferences.set(
+                                report.reporter_uid,
+                                \`Reporter \${nextReporterNumber++}\`
+                            );
+                        }
+                        reporterReference = reporterReferences.get(report.reporter_uid);
+                    }
+
+                    return {
+                        reportNumber: index + 1,
+                        reporterReference,
+                        reasons: report.reasons || [],
+                        additionalNotes: report.notes || '',
+                        submittedAt: report.created_at
+                    };
+                })
             };
 
-            // 5. Create AI Prompt
-            const prompt = `
-You are an AI assistant helping administrators review food-sharing abuse reports.
+            const userPrompt = \`Assess the following Abuse Safety master ticket using the system instructions. The report count below refers only to this current master ticket. Reporter references are anonymised; a null reference means reporter identity was not available.
 
-Analyse all reports together and assess the reported food listing.
+TICKET DATA:
+\${JSON.stringify(analysisInput, null, 2)}\`;
 
-IMPORTANT RULES:
-- Consider every report, not just the latest report.
-- Do not assume allegations are true.
-- Multiple reports do not automatically prove misconduct.
-- Distinguish repeated complaints from confirmed misconduct.
-- Base your analysis only on the supplied information.
-- Do not invent evidence.
-- Your output must be valid JSON.
+            const responseText = await callClaudeWithRetry(
+                SYSTEM_PROMPT,
+                userPrompt
+            );
 
-BEHAVIOURAL TAG:
-Choose exactly ONE tag from this predefined list:
-1. Food Quality Concern
-2. Misleading Listing
-3. Repeated Complaints
-4. Potential Misconduct
-5. No Clear Pattern
+            const result = parseJsonResponse(responseText);
 
-SEVERITY FACTOR SCORES:
-
-Evaluate the following four factors independently.
-Each factor must receive a score from 0 to 100.
-
-1. reportFrequencyScore:
-Assess the number of reports received for this listing.
-A higher number of reports may indicate a recurring concern,
-but multiple reports alone do not prove misconduct.
-
-2. reportConsistencyScore:
-Assess whether different reports describe consistent or similar concerns.
-Consistent reports may indicate a recurring issue.
-
-3. foodSafetyScore:
-Assess the potential food safety risk based on reported food conditions,
-such as unfresh food or unusual smell.
-Do not assume a food safety violation without sufficient evidence.
-
-4. evidenceStrengthScore:
-Assess the specificity and detail of the available evidence,
-including report reasons, additional notes, and listing information.
-
-IMPORTANT:
-- Evaluate each factor independently.
-- Do not calculate the final severity score.
-- Do not invent evidence.
-- Return all four factor scores as numbers between 0 and 100.
-
-AI CONFIDENCE SCORE:
-
-Evaluate how reliable your overall assessment is based on the
-specificity, consistency and completeness of the available information.
-
-Return a confidence score from 0 to 100.
-
-Guidelines:
-- High confidence: Reports contain specific details and consistent evidence.
-- Medium confidence: Some useful details exist, but evidence is incomplete.
-- Low confidence: Reports are vague, lack supporting details or contain uncertainty.
-- Do not treat the number of reports alone as proof of reliability.
-- This score measures confidence in your AI assessment,
-  not the severity of the alleged abuse.
-
-SUGGESTED ACTION:
-Provide a recommendation for the administrator.
-This is only a recommendation. Do not claim that any action has already been taken.
-
-Return JSON in exactly this structure:
-{
-    "reportFrequencyScore": 0,
-    "reportConsistencyScore": 0,
-    "foodSafetyScore": 0,
-    "evidenceStrengthScore": 0,
-    "confidenceScore": 0,
-    "confidenceExplanation": "Explanation of assessment confidence",
-    "behavioralTag": "No Clear Pattern",
-    "insightsSummary": "Summary of all reports",
-    "suggestedAction": "Recommended administrator action",
-    "flaggedSnippets": []
-}
-
-DATA TO ANALYSE:
-${JSON.stringify(analysisInput, null, 2)}
-`;
-
-            // 6. Send information to Gemini with automatic retry
-            const response = await generateContentWithRetry(prompt);
-
-            // 7. Parse Gemini response
-            let result;
-
-            try {
-                result = JSON.parse(response.text);
-            } catch (error) {
-                throw new Error('Gemini returned an invalid JSON response.');
-            }
-
-            // 8. Validate AI factor scores
-            const factorScores = [
-                result.reportFrequencyScore,
-                result.reportConsistencyScore,
-                result.foodSafetyScore,
-                result.evidenceStrengthScore
+            const scoreFields = [
+                'reportFrequencyScore',
+                'reportConsistencyScore',
+                'foodSafetyScore',
+                'evidenceStrengthScore',
+                'confidenceScore'
             ];
 
-            if (
-                factorScores.some(score =>
-                    typeof score !== 'number' ||
-                    !Number.isFinite(score) ||
-                    score < 0 ||
-                    score > 100
-                )
-            ) {
-                throw new Error('Invalid AI factor scores.');
+            for (const field of scoreFields) {
+                if (
+                    !Number.isInteger(result[field]) ||
+                    result[field] < 0 ||
+                    result[field] > 100
+                ) {
+                    throw new Error(\`Invalid AI score: \${field} must be an integer from 0 to 100.\`);
+                }
             }
 
             const validTags = [
                 'Food Quality Concern',
+                'Food Safety Concern',
                 'Misleading Listing',
                 'Repeated Complaints',
                 'Potential Misconduct',
@@ -232,34 +375,30 @@ ${JSON.stringify(analysisInput, null, 2)}
             }
 
             if (
+                typeof result.confidenceExplanation !== 'string' ||
+                !result.confidenceExplanation.trim() ||
                 typeof result.insightsSummary !== 'string' ||
+                !result.insightsSummary.trim() ||
                 typeof result.suggestedAction !== 'string' ||
-                !Array.isArray(result.flaggedSnippets)
+                !result.suggestedAction.trim() ||
+                !Array.isArray(result.flaggedSnippets) ||
+                result.flaggedSnippets.some(snippet => typeof snippet !== 'string')
             ) {
                 throw new Error('Invalid AI analysis structure.');
             }
 
-            // Validate AI confidence score
-            if (
-                typeof result.confidenceScore !== 'number' ||
-                !Number.isFinite(result.confidenceScore) ||
-                result.confidenceScore < 0 ||
-                result.confidenceScore > 100
-            ) {
-                throw new Error('Invalid AI confidence score.');
-            }
+            const validReportText = reports.flatMap(report => [
+                ...(Array.isArray(report.reasons) ? report.reasons : []),
+                report.notes || ''
+            ]).filter(Boolean);
 
-            if (
-                typeof result.confidenceExplanation !== 'string' ||
-                !result.confidenceExplanation.trim()
-            ) {
-                throw new Error('Invalid AI confidence explanation.');
-            }
+            // Prevent the model from introducing fabricated highlighted text.
+            result.flaggedSnippets = result.flaggedSnippets.filter(snippet =>
+                validReportText.some(reportText => reportText.includes(snippet))
+            );
 
-            // 9. Calculate weighted severity score using global AI configuration
             const aiConfig = await AbuseAIConfigModel.getConfig();
 
-            // Determine AI confidence level using global threshold
             result.confidenceLevel =
                 result.confidenceScore >= Number(aiConfig.confidence_threshold)
                     ? 'High'
@@ -272,10 +411,8 @@ ${JSON.stringify(analysisInput, null, 2)}
                 result.evidenceStrengthScore * Number(aiConfig.evidence_strength_weight)
             ) / 100;
 
-            // Round to 2 decimal places
             result.severityScore = Math.round(weightedSeverityScore * 100) / 100;
 
-            // 10. Save AI analysis results
             const saved = await AIModel.saveAIAnalysis(
                 ticketId,
                 expectedReportCount,
@@ -289,9 +426,8 @@ ${JSON.stringify(analysisInput, null, 2)}
             }
 
             return result;
-        } catch (error) {
 
-            // Do not mark a newer analysis as failed.
+        } catch (error) {
             if (expectedReportCount !== null) {
                 await AIModel.updateAIAnalysisStatus(
                     ticketId,
@@ -303,7 +439,6 @@ ${JSON.stringify(analysisInput, null, 2)}
 
             throw error;
         }
-
     }
 }
 
