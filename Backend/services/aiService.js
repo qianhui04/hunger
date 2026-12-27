@@ -16,7 +16,7 @@ const sleep = (ms) =>
  * assessment framework and decision rules rather than teaching the model
  * to respond only to a fixed set of benchmark examples.
  */
-const SYSTEM_PROMPT = String.raw\`You are the AI assessment assistant for the Abuse Safety Module of a university food-sharing platform.
+const SYSTEM_PROMPT = String.raw`You are the AI assessment assistant for the Abuse Safety Module of a university food-sharing platform.
 
 YOUR ROLE
 Analyse all available abuse reports associated with one food listing and provide a structured assessment to help an administrator decide what administrative action, if any, is appropriate.
@@ -147,7 +147,7 @@ Return exactly this JSON structure:
   "insightsSummary": "",
   "suggestedAction": "",
   "flaggedSnippets": []
-}\`;
+}`;
 
 const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RETRIES) => {
     const apiKey = process.env.ANTHROPIC_API_KEY;
@@ -188,7 +188,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             if (!response.ok) {
                 const error = new Error(
                     responseBody.error?.message ||
-                    \`Claude API request failed with status \${response.status}.\`
+                    `Claude API request failed with status ${response.status}.`
                 );
                 error.status = response.status;
                 error.code = responseBody.error?.type || 'ANTHROPIC_API_ERROR';
@@ -222,7 +222,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             const delay = 2000 * Math.pow(2, attempt - 1);
 
             console.warn(
-                \`Claude request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`
+                `Claude request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`
             );
 
             await sleep(delay);
@@ -234,8 +234,8 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
 
 const parseJsonResponse = (responseText) => {
     const cleaned = responseText
-        .replace(/^\`\`\`(?:json)?\\s*/i, '')
-        .replace(/\\s*\`\`\`$/, '')
+        .replace(/^```(?:json)?\\s*/i, '')
+        .replace(/\\s*```$/, '')
         .trim();
 
     try {
@@ -315,7 +315,7 @@ class AIService {
                         if (!reporterReferences.has(report.reporter_uid)) {
                             reporterReferences.set(
                                 report.reporter_uid,
-                                \`Reporter \${nextReporterNumber++}\`
+                                `Reporter ${nextReporterNumber++}`
                             );
                         }
                         reporterReference = reporterReferences.get(report.reporter_uid);
@@ -331,10 +331,10 @@ class AIService {
                 })
             };
 
-            const userPrompt = \`Assess the following Abuse Safety master ticket using the system instructions. The report count below refers only to this current master ticket. Reporter references are anonymised; a null reference means reporter identity was not available.
+            const userPrompt = `Assess the following Abuse Safety master ticket using the system instructions. The report count below refers only to this current master ticket. Reporter references are anonymised; a null reference means reporter identity was not available.
 
 TICKET DATA:
-\${JSON.stringify(analysisInput, null, 2)}\`;
+${JSON.stringify(analysisInput, null, 2)}`;
 
             const responseText = await callClaudeWithRetry(
                 SYSTEM_PROMPT,
@@ -357,7 +357,7 @@ TICKET DATA:
                     result[field] < 0 ||
                     result[field] > 100
                 ) {
-                    throw new Error(\`Invalid AI score: \${field} must be an integer from 0 to 100.\`);
+                    throw new Error(`Invalid AI score: ${field} must be an integer from 0 to 100.`);
                 }
             }
 
