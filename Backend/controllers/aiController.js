@@ -144,6 +144,14 @@ exports.handleManualAnalysis = async (req, res) => {
             });
         }
 
+        if (error.code === 'AI_PROVIDERS_UNAVAILABLE') {
+            return res.status(503).json({
+                success: false,
+                code: 'AI_PROVIDERS_UNAVAILABLE',
+                message: 'Both AI providers are temporarily unavailable. Please try again later.'
+            });
+        }
+
         // Invalid AI-generated response
         if (
             errorMessage.includes('invalid JSON response') ||
