@@ -119,7 +119,8 @@ export function AbuseSafety() {
 
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-    const [isAnalyzing, setIsAnalyzing] = useState(false);
+    const [analyzingTicketId, setAnalyzingTicketId] = useState<string | null>(null);
+    const [analysisElapsedSeconds, setAnalysisElapsedSeconds] = useState(0);
     const [aiActionMessage, setAiActionMessage] = useState('');
 
     const { user } = useAuth();
@@ -209,6 +210,65 @@ export function AbuseSafety() {
             setIsTicketsLoading(false);
         }
     };
+
+    // Keep the selected ticket's AI status and result in sync while analysis runs.
+    useEffect(() => {
+        if (!analyzingTicketId) {
+            setAnalysisElapsedSeconds(0);
+            return;
+        }
+
+        const startedAt = Date.now();
+        let pollingStopped = false;
+        let requestInProgress = false;
+
+        const updateElapsedTime = () => {
+            setAnalysisElapsedSeconds(
+                Math.floor((Date.now() - startedAt) / 1000)
+            );
+        };
+
+        const refreshAnalysisStatus = async () => {
+            if (pollingStopped || requestInProgress) return;
+
+            requestInProgress = true;
+
+            try {
+                const response = await fetch(`${apiBaseUrl}/api/tickets`);
+
+                if (!response.ok) return;
+
+                const latestTickets: AbuseTicket[] = await response.json();
+                setTickets(latestTickets);
+
+                const latestTicket = latestTickets.find(
+                    ticket => ticket.id === analyzingTicketId
+                );
+
+                if (
+                    latestTicket?.ai_analysis_status === 'completed' ||
+                    latestTicket?.ai_analysis_status === 'failed'
+                ) {
+                    pollingStopped = true;
+                    window.clearInterval(pollingInterval);
+                }
+            } catch (error) {
+                console.warn('Unable to refresh AI analysis status:', error);
+            } finally {
+                requestInProgress = false;
+            }
+        };
+
+        updateElapsedTime();
+        const elapsedInterval = window.setInterval(updateElapsedTime, 1000);
+        const pollingInterval = window.setInterval(refreshAnalysisStatus, 2500);
+        refreshAnalysisStatus();
+
+        return () => {
+            window.clearInterval(elapsedInterval);
+            window.clearInterval(pollingInterval);
+        };
+    }, [analyzingTicketId]);
 
     const getAdminErrorMessage = (
         code?: string,
@@ -300,7 +360,8 @@ export function AbuseSafety() {
 
     const handleManualAIAnalysis = async (ticketId: string) => {
         try {
-            setIsAnalyzing(true);
+            setAnalyzingTicketId(ticketId);
+            setAnalysisElapsedSeconds(0);
             setAiActionMessage('');
 
             const { data: { session }, error: sessionError } =
@@ -338,8 +399,6 @@ export function AbuseSafety() {
                 return;
             }
 
-            await fetchTickets();
-
             const refreshed = await fetchTickets();
 
             setAiActionMessage(
@@ -357,7 +416,7 @@ export function AbuseSafety() {
             );
 
         } finally {
-            setIsAnalyzing(false);
+            setAnalyzingTicketId(null);
         }
     };
 
@@ -1257,17 +1316,35 @@ export function AbuseSafety() {
                                         </p>
                                     )}
 
+                                    {analyzingTicketId === currentTicket.id && (
+                                        <div className="w-full sm:w-[320px] rounded-xl border border-green-100 bg-green-50/70 p-3">
+                                            <div className="flex items-center gap-2 text-sm font-semibold text-green-800">
+                                                <span className="h-4 w-4 rounded-full border-2 border-green-700 border-t-transparent animate-spin" />
+                                                Claude is analysing the reports...
+                                            </div>
+                                            <p className="mt-1.5 text-xs text-gray-600">
+                                                Evaluating report consistency, food safety risk and evidence strength.
+                                            </p>
+                                            <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-green-100">
+                                                <div className="h-full w-2/5 rounded-full bg-green-600 animate-pulse" />
+                                            </div>
+                                            <p className="mt-2 text-right text-[11px] text-gray-500 tabular-nums">
+                                                Elapsed time: {analysisElapsedSeconds}s
+                                            </p>
+                                        </div>
+                                    )}
+
                                     <button
                                         onClick={() => handleManualAIAnalysis(currentTicket.id)}
                                         disabled={
-                                            isAnalyzing ||
+                                            analyzingTicketId === currentTicket.id ||
                                             currentTicket.ai_analysis_status === 'processing'
                                         }
                                         className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-[#2E7D32] text-white text-sm font-semibold hover:bg-[#256428] disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
                                     >
                                         <Sparkles size={15} />
 
-                                        {isAnalyzing ||
+                                        {analyzingTicketId === currentTicket.id ||
                                             currentTicket.ai_analysis_status === 'processing'
                                             ? 'Analysing...'
                                             : currentTicket.ai_analysis_status === 'completed'
