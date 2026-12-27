@@ -23,6 +23,7 @@ class AIModel {
             .from('abuse_reports')
             .select(`
                 id,
+                reporter_uid,
                 reasons,
                 notes,
                 created_at
