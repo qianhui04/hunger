@@ -232,7 +232,7 @@ const callGeminiWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
     }
 
     const gemini = new GoogleGenAI({ apiKey });
-    const model = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+    const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
