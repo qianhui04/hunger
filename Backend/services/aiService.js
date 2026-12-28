@@ -125,7 +125,7 @@ assigned confidence level, not how the level was mathematically
 calculated.
 
 Never describe the threshold, calculation formula, score ranges,
-or classification process in the explanation.
+or classification process in the explanation.git commit -m "refine abuse AI confidence explanation"
 
 BEHAVIOURAL TAG
 Choose exactly ONE concise tag that best describes the dominant pattern:
@@ -684,7 +684,7 @@ class AIService {
             );
 
             const confidenceScore = result.confidenceScore;
-            const threshold = Number(aiConfig.confidence_threshold);
+            const threshold = confidenceThreshold;
 
             const lowerRange = threshold / 3;
             const upperRange = (threshold + 100) / 2;
