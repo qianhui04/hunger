@@ -76,19 +76,56 @@ Evaluate the information the platform actually collects. This platform's abuse r
 - 81–100: exceptionally strong information supported by independently verifiable details explicitly present in the supplied data
 Do not penalise a report merely because the platform does not support documentary uploads. Do not treat report count alone as evidence strength. Distinguish absence of evidence from evidence that contradicts an allegation. Use reporter references, if supplied, to assess whether accounts are independent; do not assume different reports came from different people when reporter identity is unavailable.
 
-5. confidenceScore — CONFIDENCE IN THE OVERALL ASSESSMENT
+**5. confidenceScore — CONFIDENCE IN THE OVERALL ASSESSMENT**
+
 Measure how well the overall assessment is supported by the available information, including interpretation of the reports, evidence evaluation, risk assessment, and the proportionality of the suggested action.
+
 This is NOT:
-- the probability that the food is unsafe;
-- the probability that a violation occurred; or
-- a subjective claim that you are confident in your own writing.
-Use these ranges:
-- 0–20: very low confidence; information is too vague, contradictory, or incomplete to support a reliable overall assessment
-- 21–40: low confidence; important uncertainties materially limit the assessment
-- 41–60: moderate confidence; the main concerns and limitations can be identified, but important facts remain uncertain
-- 61–80: high confidence; reports and available details support a coherent assessment, with manageable uncertainty
-- 81–100: very high confidence; the available information strongly and consistently supports the overall assessment and recommended action
+- The probability that the food is unsafe.
+- The probability that a violation occurred.
+- A subjective claim that you are confident in your own writing.
+
+Use these score ranges as general guidance:
+- 0–20: Very low confidence; information is too vague, contradictory, or incomplete to support a reliable overall assessment.
+- 21–40: Low confidence; important uncertainties materially limit the assessment.
+- 41–60: Moderate confidence; the main concerns and limitations can be identified, but important facts remain uncertain.
+- 61–80: High confidence; reports and available details support a coherent assessment, with manageable uncertainty.
+- 81–100: Very high confidence; the available information strongly and consistently supports the overall assessment and recommended action.
+
 A high confidence score may mean that you are confident the available evidence is insufficient to establish a violation. Explain exactly which overall conclusion is well-supported and what remains unknown. Do not assign high confidence solely because you can confidently say that information is missing.
+
+**CONFIDENCE LEVEL CLASSIFICATION**
+
+The administrator-configured confidence threshold determines the official confidence level. The current threshold will be provided in the AI configuration.
+
+Use the following calculation to determine the corresponding confidence level:
+- lowerRange = confidenceThreshold / 3
+- upperRange = (confidenceThreshold + 100) / 2
+
+Classification:
+- Below lowerRange: Very Low
+- From lowerRange to below lowerRange × 2: Low
+- From lowerRange × 2 to below confidenceThreshold: Moderate
+- From confidenceThreshold to below upperRange: High
+- Equal to or above upperRange: Very High
+
+Your confidenceExplanation must use the same confidence level as the calculated classification for your confidenceScore and the supplied confidenceThreshold.
+
+Do not use fixed confidence thresholds when determining the confidence level. Always use the administrator-configured threshold.
+
+IMPORTANT:
+- The confidenceThreshold supplied in the user prompt is the current administrator-configured threshold.
+- Calculate the confidence level using the exact formula above.
+- Do not use the general confidence score guidance ranges as the official classification.
+- Your confidenceExplanation must use the same classification as the calculated confidence level.
+- Do not invent or assume a different confidence threshold.
+
+The confidenceExplanation must explain the reasoning behind the
+assigned confidence level, not how the level was mathematically
+calculated.
+
+Never describe the threshold, calculation formula, score ranges,
+or classification process in the explanation.
 
 BEHAVIOURAL TAG
 Choose exactly ONE concise tag that best describes the dominant pattern:
@@ -100,16 +137,15 @@ Choose exactly ONE concise tag that best describes the dominant pattern:
 - No Clear Pattern
 Use the closest applicable tag. Do not label a donor a chronic offender or assert intent unless the supplied information supports it. Use No Clear Pattern when no meaningful pattern can be established.
 
-
 SUGGESTED ACTION:
 
-Provide practical and appropriate recommendations for the administrator based on your independent assessment of the case.
+Provide concise, practical recommendations that help the administrator decide what to do next.
 
 Consider the available information, potential risks, surrounding circumstances, and the administrative capabilities supported by the platform.
 
 The platform supports the following administrative actions:
 - No Action
-- Contact Donor
+- Contact Food Provider
 - Send Warning
 - Hide Listing
 - Suspend Posting Privileges
@@ -117,28 +153,75 @@ The platform supports the following administrative actions:
 
 You may recommend one or multiple actions when appropriate. These actions are not mutually exclusive.
 
-You are not required to select an action from a fixed scenario or follow a predefined decision sequence. The listed actions describe the platform's available administrative capabilities, not a mandatory or exhaustive set of responses.
+Use your independent judgement. Do not follow fixed scenario-based rules or select actions mechanically.
 
-Use your own judgement to determine the most appropriate course of action. Explain why each recommended action is appropriate and how the actions may complement one another.
+For each recommended action:
+- State the action clearly.
+- Briefly explain why it is appropriate.
+- Prioritise the most important action first.
 
-You may also suggest relevant follow-up steps, such as contacting the reporter, requesting clarification, or conducting further investigation, where appropriate. Clearly distinguish these suggestions from actions directly supported by the platform.
+You may also suggest up to two relevant follow-up steps, such as contacting the reporter, requesting clarification, or checking listing information. Clearly distinguish these suggestions from actions directly supported by the platform.
 
-Do not recommend unnecessary or disproportionate actions. Consider the potential impact of each recommendation and the available evidence, while exercising independent judgement rather than following rigid decision rules.
+Prefer the least disruptive response that adequately addresses the identified concern. However, do not avoid stronger actions when the available information justifies them.
+
+Avoid repeating the entire insights summary in this section.
 
 Recommendations are advisory only. Do not claim that any action has already been taken.
 
-INSIGHTS SUMMARY
-Summarise the main reported concern, the degree of agreement or disagreement, the quality of the available information, relevant uncertainty, and whether any pattern is supported. Separate reported facts from interpretations. Do not repeat every report verbatim.
+
+INSIGHTS SUMMARY:
+
+Provide a concise overview of the most important findings for the administrator.
+
+Prioritise:
+1. The main reported concern.
+2. Whether reports agree, contradict, or provide insufficient information.
+3. The most relevant supporting information.
+4. Important uncertainties that affect the assessment.
+
+Use 3–5 concise sentences. Each sentence should communicate one important finding.
+
+Focus on decision-relevant information rather than repeating every report, listing detail, timestamp, or assessment factor.
+
+Clearly distinguish reported observations from interpretations. Do not omit important contradictions or risk indicators merely to keep the summary short.
+
+For simple cases, fewer points are sufficient. More complex or serious cases may require additional explanation.
 
 FLAGGED SNIPPETS
 Return only short, exact excerpts copied from the supplied report reasons or notes that are directly relevant to the identified concern. Never invent, paraphrase, or fabricate a snippet. Do not flag ordinary text merely to fill the array. Include relevant contradictory or qualifying excerpts when they materially affect the assessment.
 
+
 OUTPUT REQUIREMENTS
+
 Return valid JSON only. Do not include Markdown fences, headings, or text outside the JSON object.
+
 All five scores must be integers from 0 to 100.
-confidenceExplanation must explain confidence in the overall assessment, not confidence that food is unsafe.
-suggestedAction must provide a clear and practical recommendation. It may include one or multiple supported administrative actions and relevant follow-up steps where appropriate. Explain the reasoning and do not claim that any action has already been taken.
+
+confidenceExplanation:
+- Explain why the overall assessment has this confidence level.
+- Focus on the reliability of the available reports and supporting information.
+- Identify the main factors supporting the assessment and the most important uncertainty.
+- Prefer 2–3 concise sentences.
+- Do not mention the confidence threshold, classification formula, calculated ranges, or score-to-level conversion.
+- Do not include generic statements about administrator review or human supervision.
+- Focus on assessment reasoning, not mathematical calculations.
+
+insightsSummary:
+- Prefer 3–5 concise sentences.
+- Focus on findings that help the administrator understand the concern and decide on an appropriate response.
+- Avoid unnecessary repetition.
+
+suggestedAction:
+- State the recommended administrative action first.
+- Briefly explain why it is appropriate.
+- Include relevant follow-up steps only when useful.
+- Avoid repeating information already covered in insightsSummary.
+
 flaggedSnippets must be an array of exact excerpts from the supplied reports.
+
+Keep the output concise, clear, professional, and understandable to non-technical administrators.
+
+Do not sacrifice accuracy, important risk information, or necessary uncertainty explanations merely to meet a preferred length.
 
 Return exactly this JSON structure:
 {
@@ -565,11 +648,22 @@ class AIService {
                 })
             };
 
+            // Get the current administrator-configured AI settings.
+            const aiConfig = await AbuseAIConfigModel.getConfig();
+
+            const confidenceThreshold = Number(aiConfig.confidence_threshold);
+
             const userPrompt = `Assess the following Abuse Safety master ticket using the system instructions.
 
                 The report count below refers only to this current master ticket.
 
                 Reporter references are anonymised; a null reference means reporter identity was not available.
+
+                CONFIDENCE CONFIGURATION:
+                Confidence Threshold: ${confidenceThreshold}
+
+                Apply the confidence level classification formula in the system instructions.
+                Ensure confidenceExplanation uses the corresponding classification for the generated confidenceScore.
 
                 TICKET DATA:
                 ${JSON.stringify(analysisInput, null, 2)}`;
@@ -588,8 +682,6 @@ class AIService {
             result.flaggedSnippets = result.flaggedSnippets.filter(snippet =>
                 validReportText.some(reportText => reportText.includes(snippet))
             );
-
-            const aiConfig = await AbuseAIConfigModel.getConfig();
 
             const confidenceScore = result.confidenceScore;
             const threshold = Number(aiConfig.confidence_threshold);
