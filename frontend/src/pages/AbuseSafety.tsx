@@ -206,10 +206,15 @@ export function AbuseSafety() {
             setTickets(result);
             return true;
         } catch (error) {
+            console.error('Error fetching abuse tickets:', error);
             setErrorMessage(
-                error instanceof Error
-                    ? error.message
-                    : 'Unable to retrieve abuse reports. Please try again.'
+                error instanceof TypeError
+                    ? getAdminErrorMessage(undefined, 0)
+                    : error instanceof SyntaxError
+                        ? 'The server returned an unexpected response. Please try again.'
+                        : error instanceof Error
+                            ? error.message
+                            : 'Unable to retrieve abuse reports. Please try again.'
             );
             return false;
         } finally {
@@ -338,6 +343,8 @@ export function AbuseSafety() {
         }
 
         switch (status) {
+            case 0:
+                return 'Unable to connect to the server. Please check your connection and try again.';
             case 400:
                 return 'The request is invalid. Please check the information and try again.';
             case 401:
