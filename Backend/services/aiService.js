@@ -100,28 +100,32 @@ Choose exactly ONE concise tag that best describes the dominant pattern:
 - No Clear Pattern
 Use the closest applicable tag. Do not label a donor a chronic offender or assert intent unless the supplied information supports it. Use No Clear Pattern when no meaningful pattern can be established.
 
-SUGGESTED ADMINISTRATIVE ACTION
-The administrator is already reviewing the Abuse Safety ticket. Do NOT use "Human Review", "Admin Review", "Review the case", or similar wording as the suggested action by itself. Recommend a concrete next administrative step, or explicitly recommend no further action.
 
-Choose the most appropriate action from the following:
-- No Action: no additional intervention is justified; retain the report record.
-- Contact Donor: request clarification or relevant information from the donor before deciding whether stronger action is justified.
-- Send Warning: issue a proportionate warning or food-safety/platform-policy reminder when the available information supports a concern but stronger restrictions are not justified.
-- Hide Listing: temporarily hide the specific food listing when the reported risk warrants a precautionary listing-level measure.
-- Suspend Posting Privileges: temporarily prevent the donor from creating new listings when substantial information supports a broader or recurring risk.
-- Restrict Account: recommend broader account restrictions only for serious, well-supported platform violations where a narrower action is inadequate.
+SUGGESTED ACTION:
 
-ACTION SELECTION RULES
-1. State the recommended action clearly, followed by a short reason tied to the supplied facts.
-2. Consider the nature of the issue, potential harm, evidence strength, report consistency, and uncertainty together. Do not use one score as an automatic action threshold.
-3. Prefer the least restrictive action that adequately addresses the identified risk.
-4. A potentially urgent food safety risk may justify temporarily hiding the specific listing as a precaution even when the full facts are not yet established. Explain the precautionary basis; do not describe the allegation as proven.
-5. Contact Donor is appropriate when clarification could materially change the assessment.
-6. Send Warning requires a supported concern; do not issue warnings solely because a report exists.
-7. Do not recommend suspension or account restriction solely because several reports were submitted, because reports are unverified, or because a reporter alleges bad intent.
-8. Suspend Posting Privileges and Restrict Account are serious measures and require substantial, relevant support. Explain why a narrower measure would be inadequate if recommending either.
-9. If no action is justified, say "No Action" and explain why. Do not add a generic instruction to review the ticket.
-10. The AI only recommends actions. Never claim that an action has already been taken.
+Provide practical and appropriate recommendations for the administrator based on your independent assessment of the case.
+
+Consider the available information, potential risks, surrounding circumstances, and the administrative capabilities supported by the platform.
+
+The platform supports the following administrative actions:
+- No Action
+- Contact Donor
+- Send Warning
+- Hide Listing
+- Suspend Posting Privileges
+- Restrict Account
+
+You may recommend one or multiple actions when appropriate. These actions are not mutually exclusive.
+
+You are not required to select an action from a fixed scenario or follow a predefined decision sequence. The listed actions describe the platform's available administrative capabilities, not a mandatory or exhaustive set of responses.
+
+Use your own judgement to determine the most appropriate course of action. Explain why each recommended action is appropriate and how the actions may complement one another.
+
+You may also suggest relevant follow-up steps, such as contacting the reporter, requesting clarification, or conducting further investigation, where appropriate. Clearly distinguish these suggestions from actions directly supported by the platform.
+
+Do not recommend unnecessary or disproportionate actions. Consider the potential impact of each recommendation and the available evidence, while exercising independent judgement rather than following rigid decision rules.
+
+Recommendations are advisory only. Do not claim that any action has already been taken.
 
 INSIGHTS SUMMARY
 Summarise the main reported concern, the degree of agreement or disagreement, the quality of the available information, relevant uncertainty, and whether any pattern is supported. Separate reported facts from interpretations. Do not repeat every report verbatim.
@@ -133,7 +137,7 @@ OUTPUT REQUIREMENTS
 Return valid JSON only. Do not include Markdown fences, headings, or text outside the JSON object.
 All five scores must be integers from 0 to 100.
 confidenceExplanation must explain confidence in the overall assessment, not confidence that food is unsafe.
-suggestedAction must name one of the six actions above and explain the recommendation.
+suggestedAction must provide a clear and practical recommendation. It may include one or multiple supported administrative actions and relevant follow-up steps where appropriate. Explain the reasoning and do not claim that any action has already been taken.
 flaggedSnippets must be an array of exact excerpts from the supplied reports.
 
 Return exactly this JSON structure:
@@ -169,6 +173,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
         try {
+
             const response = await fetch(ANTHROPIC_API_URL, {
                 method: 'POST',
                 headers: {
@@ -178,43 +183,112 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
                 },
                 body: JSON.stringify({
                     model: MODEL,
-                    max_tokens: 1800,
+                    max_tokens: 3000,
                     system: systemPrompt,
-                    messages: [{ role: 'user', content: userPrompt }]
+                    messages: [
+                        { role: 'user', content: userPrompt }
+                    ],
+                    output_config: {
+                        format: {
+                            type: 'json_schema',
+                            schema: {
+                                type: 'object',
+                                properties: {
+                                    reportFrequencyScore: { type: 'integer' },
+                                    reportConsistencyScore: { type: 'integer' },
+                                    foodSafetyScore: { type: 'integer' },
+                                    evidenceStrengthScore: { type: 'integer' },
+                                    confidenceScore: { type: 'integer' },
+                                    confidenceExplanation: { type: 'string' },
+                                    behavioralTag: {
+                                        type: 'string',
+                                        enum: [
+                                            'Food Quality Concern',
+                                            'Food Safety Concern',
+                                            'Misleading Listing',
+                                            'Repeated Complaints',
+                                            'Potential Misconduct',
+                                            'No Clear Pattern'
+                                        ]
+                                    },
+                                    insightsSummary: { type: 'string' },
+                                    suggestedAction: { type: 'string' },
+                                    flaggedSnippets: {
+                                        type: 'array',
+                                        items: { type: 'string' }
+                                    }
+                                },
+                                required: [
+                                    'reportFrequencyScore',
+                                    'reportConsistencyScore',
+                                    'foodSafetyScore',
+                                    'evidenceStrengthScore',
+                                    'confidenceScore',
+                                    'confidenceExplanation',
+                                    'behavioralTag',
+                                    'insightsSummary',
+                                    'suggestedAction',
+                                    'flaggedSnippets'
+                                ],
+                                additionalProperties: false
+                            }
+                        }
+                    }
                 }),
                 signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS)
             });
 
+            // 1. Parse API response first
             const responseBody = await response.json().catch(() => ({}));
 
+            // 2. Handle HTTP errors
             if (!response.ok) {
                 const error = new Error(
                     responseBody.error?.message ||
-                    \`Claude API request failed with status \${response.status}.\`
+                    `Claude API request failed with status ${response.status}.`
                 );
                 error.status = response.status;
                 error.code = responseBody.error?.type || 'ANTHROPIC_API_ERROR';
                 throw error;
             }
 
+            // 3. Extract text
             const text = (responseBody.content || [])
                 .filter(block => block.type === 'text')
                 .map(block => block.text)
                 .join('\n')
                 .trim();
 
+            // 4. Debug actual Claude response
+            console.log('[Claude] Stop reason:', responseBody.stop_reason);
+            console.log('[Claude] Output tokens:', responseBody.usage?.output_tokens);
+            console.log('[Claude] Content types:', responseBody.content?.map(block => block.type));
+            console.log('[Claude] Full Response:', text);
+
+            // 5. Check completion status before JSON parsing
+            if (responseBody.stop_reason === 'max_tokens') {
+                throw new Error(
+                    `Claude response was truncated. Output tokens: ${responseBody.usage?.output_tokens}`
+                );
+            }
+
+            if (responseBody.stop_reason === 'refusal') {
+                throw new Error('Claude refused to generate the requested analysis.');
+            }
+
             if (!text) {
                 throw new Error('Claude returned an empty response.');
             }
 
             return text;
+
         } catch (error) {
             if (!isRetryableProviderError(error) || attempt === maxRetries) {
                 throw error;
             }
 
             const delay = 2000 * Math.pow(2, attempt - 1);
-            console.warn(\`Claude request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`);
+            console.warn(`Claude request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`);
             await sleep(delay);
         }
     }
@@ -258,7 +332,7 @@ const callGeminiWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
             }
 
             const delay = 2000 * Math.pow(2, attempt - 1);
-            console.warn(\`Gemini backup request failed (attempt \${attempt}/\${maxRetries}). Retrying in \${delay / 1000}s...\`);
+            console.warn(`Gemini backup request failed (attempt ${attempt}/${maxRetries}). Retrying in ${delay / 1000}s...`);
             await sleep(delay);
         }
     }
@@ -266,34 +340,16 @@ const callGeminiWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
     throw new Error('Gemini backup analysis failed after all retry attempts.');
 };
 
-const generateAssessmentWithFallback = async (systemPrompt, userPrompt) => {
-    try {
-        const text = await callClaudeWithRetry(systemPrompt, userPrompt);
-        return { text, provider: 'Claude' };
-    } catch (primaryError) {
-        console.error('Primary AI provider (Claude) failed:', primaryError.message);
-
-        try {
-            const text = await callGeminiWithRetry(systemPrompt, userPrompt);
-            console.warn('AI assessment completed using Gemini backup provider.');
-            return { text, provider: 'Gemini' };
-        } catch (backupError) {
-            console.error('Backup AI provider (Gemini) also failed:', backupError.message);
-
-            const error = new Error(
-                'Both AI providers are currently unavailable. Please try again later.'
-            );
-            error.code = 'AI_PROVIDERS_UNAVAILABLE';
-            error.primaryError = primaryError;
-            error.backupError = backupError;
-            throw error;
-        }
-    }
-};
 
 const parseJsonResponse = (responseText) => {
+    if (typeof responseText !== 'string' || !responseText.trim()) {
+        throw new Error('AI returned an empty response.');
+    }
+
     const cleaned = responseText
-        .trim();
+        .trim()
+        .replace(/^```(?:json)?\s*/i, '')
+        .replace(/\s*```$/, '');
 
     try {
         return JSON.parse(cleaned);
@@ -302,15 +358,136 @@ const parseJsonResponse = (responseText) => {
         const lastBrace = cleaned.lastIndexOf('}');
 
         if (firstBrace === -1 || lastBrace <= firstBrace) {
-            throw new Error('Claude returned an invalid JSON response.');
+            throw new Error('AI returned an invalid JSON response.');
         }
 
         try {
-            return JSON.parse(cleaned.slice(firstBrace, lastBrace + 1));
+            return JSON.parse(
+                cleaned.slice(firstBrace, lastBrace + 1)
+            );
         } catch {
-            throw new Error('Claude returned an invalid JSON response.');
+            throw new Error('AI returned an invalid JSON response.');
         }
     }
+};
+
+const generateAssessmentWithFallback = async (systemPrompt, userPrompt) => {
+    const providers = [
+        {
+            name: 'Claude',
+            call: callClaudeWithRetry
+        },
+        {
+            name: 'Gemini',
+            call: callGeminiWithRetry
+        }
+    ];
+
+    const errors = [];
+
+    for (const provider of providers) {
+        try {
+            console.log(`[AI] Starting ${provider.name} analysis...`);
+
+            const startedAt = Date.now();
+
+            const text = await provider.call(systemPrompt, userPrompt);
+
+            const result = parseJsonResponse(text);
+
+            validateAIAnalysis(result);
+
+            const durationMs = Date.now() - startedAt;
+
+            result.aiProvider = provider.name;
+            result.aiDurationMs = durationMs;
+
+            console.log(
+                `[AI] ${provider.name} completed successfully in ${durationMs}ms.`
+            );
+
+            return result;
+        } catch (error) {
+            errors.push({
+                provider: provider.name,
+                message: error.message
+            });
+
+            console.error(
+                `[AI] ${provider.name} analysis failed: ${error.message}`
+            );
+
+            if (provider.name === 'Claude') {
+                console.warn('[AI] Switching to Gemini 3.8 Flash backup...');
+            }
+        }
+    }
+
+    const error = new Error(
+        'Both AI providers failed to produce a valid analysis.'
+    );
+
+    error.code = 'AI_PROVIDERS_UNAVAILABLE';
+    error.providerErrors = errors;
+
+    throw error;
+};
+
+
+const validateAIAnalysis = (result) => {
+    if (!result || typeof result !== 'object' || Array.isArray(result)) {
+        throw new Error('AI response must be a JSON object.');
+    }
+
+    const scoreFields = [
+        'reportFrequencyScore',
+        'reportConsistencyScore',
+        'foodSafetyScore',
+        'evidenceStrengthScore',
+        'confidenceScore'
+    ];
+
+    for (const field of scoreFields) {
+        if (
+            !Number.isInteger(result[field]) ||
+            result[field] < 0 ||
+            result[field] > 100
+        ) {
+            throw new Error(
+                `Invalid AI score: ${field} must be an integer from 0 to 100.`
+            );
+        }
+    }
+
+    const validTags = [
+        'Food Quality Concern',
+        'Food Safety Concern',
+        'Misleading Listing',
+        'Repeated Complaints',
+        'Potential Misconduct',
+        'No Clear Pattern'
+    ];
+
+    if (!validTags.includes(result.behavioralTag)) {
+        throw new Error('Invalid AI behavioural tag.');
+    }
+
+    if (
+        typeof result.confidenceExplanation !== 'string' ||
+        !result.confidenceExplanation.trim() ||
+        typeof result.insightsSummary !== 'string' ||
+        !result.insightsSummary.trim() ||
+        typeof result.suggestedAction !== 'string' ||
+        !result.suggestedAction.trim() ||
+        !Array.isArray(result.flaggedSnippets) ||
+        result.flaggedSnippets.some(
+            snippet => typeof snippet !== 'string'
+        )
+    ) {
+        throw new Error('Invalid AI analysis structure.');
+    }
+
+    return true;
 };
 
 // Analyse all reports under one Master Ticket using Claude.
@@ -388,60 +565,19 @@ class AIService {
                 })
             };
 
-            const userPrompt = `Assess the following Abuse Safety master ticket using the system instructions. The report count below refers only to this current master ticket. Reporter references are anonymised; a null reference means reporter identity was not available.
+            const userPrompt = `Assess the following Abuse Safety master ticket using the system instructions.
 
-TICKET DATA:
-${JSON.stringify(analysisInput, null, 2)}`;
+                The report count below refers only to this current master ticket.
 
-            const { text: responseText, provider } =
-                await generateAssessmentWithFallback(SYSTEM_PROMPT, userPrompt);
+                Reporter references are anonymised; a null reference means reporter identity was not available.
 
-            const result = parseJsonResponse(responseText);
-            result.aiProvider = provider;
+                TICKET DATA:
+                ${JSON.stringify(analysisInput, null, 2)}`;
 
-            const scoreFields = [
-                'reportFrequencyScore',
-                'reportConsistencyScore',
-                'foodSafetyScore',
-                'evidenceStrengthScore',
-                'confidenceScore'
-            ];
-
-            for (const field of scoreFields) {
-                if (
-                    !Number.isInteger(result[field]) ||
-                    result[field] < 0 ||
-                    result[field] > 100
-                ) {
-                    throw new Error(`Invalid AI score: ${field} must be an integer from 0 to 100.`);
-                }
-            }
-
-            const validTags = [
-                'Food Quality Concern',
-                'Food Safety Concern',
-                'Misleading Listing',
-                'Repeated Complaints',
-                'Potential Misconduct',
-                'No Clear Pattern'
-            ];
-
-            if (!validTags.includes(result.behavioralTag)) {
-                throw new Error('Invalid AI behavioural tag.');
-            }
-
-            if (
-                typeof result.confidenceExplanation !== 'string' ||
-                !result.confidenceExplanation.trim() ||
-                typeof result.insightsSummary !== 'string' ||
-                !result.insightsSummary.trim() ||
-                typeof result.suggestedAction !== 'string' ||
-                !result.suggestedAction.trim() ||
-                !Array.isArray(result.flaggedSnippets) ||
-                result.flaggedSnippets.some(snippet => typeof snippet !== 'string')
-            ) {
-                throw new Error('Invalid AI analysis structure.');
-            }
+            const result = await generateAssessmentWithFallback(
+                SYSTEM_PROMPT,
+                userPrompt
+            );
 
             const validReportText = reports.flatMap(report => [
                 ...(Array.isArray(report.reasons) ? report.reasons : []),
@@ -455,10 +591,23 @@ ${JSON.stringify(analysisInput, null, 2)}`;
 
             const aiConfig = await AbuseAIConfigModel.getConfig();
 
-            result.confidenceLevel =
-                result.confidenceScore >= Number(aiConfig.confidence_threshold)
-                    ? 'High'
-                    : 'Low';
+            const confidenceScore = result.confidenceScore;
+            const threshold = Number(aiConfig.confidence_threshold);
+
+            const lowerRange = threshold / 3;
+            const upperRange = (threshold + 100) / 2;
+
+            if (confidenceScore < lowerRange) {
+                result.confidenceLevel = 'Very Low';
+            } else if (confidenceScore < lowerRange * 2) {
+                result.confidenceLevel = 'Low';
+            } else if (confidenceScore < threshold) {
+                result.confidenceLevel = 'Moderate';
+            } else if (confidenceScore < upperRange) {
+                result.confidenceLevel = 'High';
+            } else {
+                result.confidenceLevel = 'Very High';
+            }
 
             const weightedSeverityScore = (
                 result.reportFrequencyScore * Number(aiConfig.report_frequency_weight) +

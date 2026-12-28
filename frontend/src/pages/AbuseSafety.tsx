@@ -33,7 +33,13 @@ interface AbuseTicket {
 
     ai_confidence_score: number | null;
     ai_confidence_explanation: string | null;
-    ai_confidence_level: 'High' | 'Low' | null;
+    ai_confidence_level:
+    | 'Very Low'
+    | 'Low'
+    | 'Moderate'
+    | 'High'
+    | 'Very High'
+    | null;
 
     created_at: string;
     updated_at: string;
@@ -1205,12 +1211,20 @@ export function AbuseSafety() {
                                             AI Confidence Assessment
                                         </p>
 
-                                        <span className={`text-xs font-semibold px-2 py-1 rounded-full ${currentTicket.ai_confidence_level === 'High'
-                                            ? 'bg-green-50 text-green-700'
-                                            : currentTicket.ai_confidence_level === 'Low'
-                                                ? 'bg-amber-50 text-amber-700'
-                                                : 'bg-gray-100 text-gray-500'
-                                            }`}>
+                                        <span
+                                            className={`text-xs font-semibold px-2 py-1 rounded-full ${currentTicket.ai_confidence_level === 'Very High'
+                                                    ? 'bg-emerald-100 text-emerald-800'
+                                                    : currentTicket.ai_confidence_level === 'High'
+                                                        ? 'bg-green-50 text-green-700'
+                                                        : currentTicket.ai_confidence_level === 'Moderate'
+                                                            ? 'bg-blue-50 text-blue-700'
+                                                            : currentTicket.ai_confidence_level === 'Low'
+                                                                ? 'bg-amber-50 text-amber-700'
+                                                                : currentTicket.ai_confidence_level === 'Very Low'
+                                                                    ? 'bg-red-50 text-red-700'
+                                                                    : 'bg-gray-100 text-gray-500'
+                                                }`}
+                                        >
                                             {currentTicket.ai_confidence_level || 'Not Available'}
                                         </span>
                                     </div>

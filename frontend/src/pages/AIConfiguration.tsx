@@ -340,9 +340,14 @@ export function AIConfiguration() {
                 />
 
                 <div className="mt-2 flex justify-between text-xs text-gray-400">
-                    <span>0% · Lower threshold</span>
-                    <span>100% · Higher threshold</span>
+                    <span>0% · More lenient</span>
+                    <span>100% · More strict</span>
                 </div>
+
+                <p className="mt-3 text-xs text-gray-500">
+                    Assessments meeting or exceeding this threshold qualify
+                    for at least High Confidence.
+                </p>
             </section>
 
             {/* Feedback Messages */}
