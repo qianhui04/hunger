@@ -10,6 +10,7 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabaseClient';
+import { apiRequest, getApiErrorMessage } from '../utils/apiErrorHandler';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -53,7 +54,10 @@ export function AIConfiguration() {
                     throw new Error('Authentication session not found.');
                 }
 
-                const response = await fetch(`${API_BASE_URL}/api/ai-config`, {
+                const result = await apiRequest<{
+                    success: boolean;
+                    data: Record<string, number>;
+                }>(`${API_BASE_URL}/api/ai-config`, {
                     method: 'GET',
                     headers: {
                         Authorization: `Bearer ${session.access_token}`,
@@ -61,12 +65,8 @@ export function AIConfiguration() {
                     }
                 });
 
-                const result = await response.json();
-
-                if (!response.ok || !result.success) {
-                    throw new Error(
-                        result.message || 'Failed to load AI configuration.'
-                    );
+                if (!result.success || !result.data) {
+                    throw new Error('AI configuration could not be loaded.');
                 }
 
                 setAiConfig({
@@ -78,10 +78,12 @@ export function AIConfiguration() {
                 });
 
             } catch (error) {
+                console.error('Error loading AI configuration:', error);
                 setConfigError(
-                    error instanceof Error
-                        ? error.message
-                        : 'Unable to load AI configuration.'
+                    getApiErrorMessage(
+                        error,
+                        'We couldn’t load AI configuration. Please try again.'
+                    )
                 );
             } finally {
                 setIsConfigLoading(false);
@@ -110,7 +112,10 @@ export function AIConfiguration() {
                 throw new Error('Authentication session not found.');
             }
 
-            const response = await fetch(`${API_BASE_URL}/api/ai-config`, {
+            const result = await apiRequest<{
+                success: boolean;
+                data: Record<string, number>;
+            }>(`${API_BASE_URL}/api/ai-config`, {
                 method: 'PUT',
                 headers: {
                     Authorization: `Bearer ${session.access_token}`,
@@ -119,12 +124,8 @@ export function AIConfiguration() {
                 body: JSON.stringify(aiConfig)
             });
 
-            const result = await response.json();
-
-            if (!response.ok || !result.success) {
-                throw new Error(
-                    result.message || 'Failed to save AI configuration.'
-                );
+            if (!result.success || !result.data) {
+                throw new Error('AI configuration could not be saved.');
             }
 
             setAiConfig({
@@ -138,10 +139,12 @@ export function AIConfiguration() {
             setConfigSuccess('AI configuration saved successfully.');
 
         } catch (error) {
+            console.error('Error saving AI configuration:', error);
             setConfigError(
-                error instanceof Error
-                    ? error.message
-                    : 'Unable to save AI configuration.'
+                getApiErrorMessage(
+                    error,
+                    'We couldn’t save AI configuration. Please try again.'
+                )
             );
         } finally {
             setIsConfigSaving(false);

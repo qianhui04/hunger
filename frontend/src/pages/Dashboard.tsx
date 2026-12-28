@@ -6,6 +6,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { formatTime } from '@/utils/dateFormatter';
 import CardContainer from '@/components/CardContainer';
 import Pagination from '../components/Pagination';
+import { apiRequest, getApiErrorMessage } from '../utils/apiErrorHandler';
 
 const COLORS = ['#2E7D32', '#66BB6A', '#338A3E', '#98EE99', '#4CAF50'];
 
@@ -368,26 +369,36 @@ export function Dashboard() {
   }, [showExpiringListings]);
 
   const fetchDashboardMetrics = async () => {
+    setLoading(true);
     setError(null);
+
     try {
       const apiBaseUrl = (
         import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
       ).replace(/\/$/, '');
 
-      const response = await fetch(
+      const data = await apiRequest<{
+        stats: any;
+        chartData: any;
+        matrixData: any;
+        todayListings: any[];
+      }>(
         `${apiBaseUrl}/api/dashboard-metrics?weekDate=${selectedWeekDate}`
       );
-      if (!response.ok) throw new Error('Dashboard data could not be loaded.');
 
-      const data = await response.json();
       setStats(data.stats);
       setChartData(data.chartData);
       setMatrixData(data.matrixData);
       setTodayListings(data.todayListings);
       setExpiringSoonListings(data.stats.expiring_soon_listings ?? []);
-    } catch (err: any) {
+    } catch (err) {
       console.error('Error loading dashboard:', err);
-      setError('Failed to load dashboard information. Please refresh the page and try again.');
+      setError(
+        getApiErrorMessage(
+          err,
+          'We couldn’t load dashboard information. Please try again.'
+        )
+      );
     } finally {
       setLoading(false);
     }
