@@ -11,6 +11,7 @@ import {
     Plus
 } from 'lucide-react';
 import { supabase } from '@/lib/supabaseClient';
+import { apiRequest, getApiErrorMessage } from '../utils/apiErrorHandler';
 
 // Define layout parameters for the mock entries
 interface AdminRequest {
@@ -26,6 +27,7 @@ interface AdminRequest {
 export default function AdminApproval() {
     // State initialization utilizing our hardcoded array
     const [requests, setRequests] = useState<AdminRequest[]>([]);
+    const [isLoadingRequests, setIsLoadingRequests] = useState(true);
     const [processingId, setProcessingId] = useState<string | null>(null);
     const [searchTerm, setSearchTerm] = useState<string>('');
     const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null);
@@ -412,54 +414,52 @@ export default function AdminApproval() {
         }
     };
 
-    useEffect(() => {
-        const fetchApplications = async () => {
-            try {
-                const { data: sessionData, error: sessionError } =
-                    await supabase.auth.getSession();
+    const fetchApplications = async () => {
+        setIsLoadingRequests(true);
+        setNotification(null);
 
-                if (sessionError) throw sessionError;
+        try {
+            const { data: sessionData, error: sessionError } =
+                await supabase.auth.getSession();
 
-                const accessToken = sessionData.session?.access_token;
+            if (sessionError) throw sessionError;
 
-                if (!accessToken) {
-                    throw new Error('Your session has expired. Please sign in again.');
-                }
+            const accessToken = sessionData.session?.access_token;
 
-                const apiBaseUrl = (
-                    import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
-                ).replace(/\/$/, '');
-
-                const response = await fetch(
-                    `${apiBaseUrl}/api/admin-approval/applications`,
-                    {
-                        headers: {
-                            Authorization: `Bearer ${accessToken}`
-                        }
-                    }
-                );
-
-                const result = await response.json();
-
-                if (!response.ok) {
-                    throw new Error(
-                        result.error || 'Unable to retrieve admin applications.'
-                    );
-                }
-
-                setRequests(result.applications ?? []);
-            } catch (error) {
-                console.error('Error fetching admin applications:', error);
-
-                setNotification({
-                    type: 'error',
-                    message: error instanceof Error
-                        ? error.message
-                        : 'Unable to retrieve admin applications.'
-                });
+            if (!accessToken) {
+                throw new Error('Your session has expired. Please sign in again.');
             }
-        };
 
+            const apiBaseUrl = (
+                import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
+            ).replace(/\/$/, '');
+
+            const result = await apiRequest<{ applications?: AdminRequest[] }>(
+                `${apiBaseUrl}/api/admin-approval/applications`,
+                {
+                    headers: {
+                        Authorization: `Bearer ${accessToken}`
+                    }
+                }
+            );
+
+            setRequests(result.applications ?? []);
+        } catch (error) {
+            console.error('Error fetching admin applications:', error);
+
+            setNotification({
+                type: 'error',
+                message: getApiErrorMessage(
+                    error,
+                    'We couldn’t load administrator applications. Please try again.'
+                )
+            });
+        } finally {
+            setIsLoadingRequests(false);
+        }
+    };
+
+    useEffect(() => {
         fetchApplications();
     }, []);
 
@@ -686,12 +686,30 @@ export default function AdminApproval() {
                     ) : (
                         <AlertCircle className="shrink-0 text-rose-600 mt-0.5" size={18} />
                     )}
-                    <div className="font-medium">{notification.message}</div>
+                    <div className="font-medium flex-1">{notification.message}</div>
+                    {notification.type === 'error' && (
+                        <button
+                            type="button"
+                            onClick={fetchApplications}
+                            disabled={isLoadingRequests}
+                            className="shrink-0 font-semibold underline disabled:opacity-50"
+                        >
+                            {isLoadingRequests ? 'Retrying...' : 'Try again'}
+                        </button>
+                    )}
                 </div>
             )}
 
             {/* FR-69 Render Loop View Grid */}
-            {filteredRequests.length === 0 ? (
+            {isLoadingRequests ? (
+                <div className="py-16 text-center text-sm text-gray-500">
+                    Loading administrator applications...
+                </div>
+            ) : notification?.type === 'error' ? (
+                <div className="py-16 text-center text-sm text-gray-500">
+                    Administrator applications could not be displayed.
+                </div>
+            ) : filteredRequests.length === 0 ? (
                 <div className="border border-dashed border-gray-200 bg-gray-50/50 rounded-2xl p-16 text-center max-w-md mx-auto mt-6">
                     <div className="w-12 h-12 bg-white rounded-xl shadow-sm border border-gray-100 flex items-center justify-center text-[#2E7D32] mx-auto mb-4">
                         <ThumbsUp size={22} />
