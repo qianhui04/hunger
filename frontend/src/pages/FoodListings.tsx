@@ -3,6 +3,7 @@ import { Search, Filter, Trash2, Eye, AlertCircle, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import { formatDateTime } from '../utils/dateFormatter';
 import Pagination from '../components/Pagination';
+import { apiRequest, getApiErrorMessage } from '../utils/apiErrorHandler';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL;
 
@@ -27,37 +28,26 @@ export function FoodListings() {
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
+  const fetchListings = async () => {
+    setLoading(true);
+    setErrorMessage(null);
+
+    try {
+      const data = await apiRequest<any[]>(
+        `${API_BASE_URL}/api/food-listings`
+      );
+      setListings(data);
+    } catch (error) {
+      console.error('Error fetching food listings:', error);
+      setErrorMessage(
+        getApiErrorMessage(error, 'We couldn’t load food listings. Please try again.')
+      );
+    } finally {
+      setLoading(false);
+    }
+  };
+
   useEffect(() => {
-    const fetchListings = async () => {
-      setLoading(true);
-      setErrorMessage(null);
-
-      try {
-        const response = await fetch(`${API_BASE_URL}/api/food-listings`);
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(
-            data.error || 'Unable to retrieve food listings.'
-          );
-        }
-
-        setListings(data);
-
-      } catch (error) {
-        console.error('Error fetching food listings:', error);
-
-        const message = error instanceof Error
-          ? error.message
-          : 'Unable to retrieve food listings.';
-
-        setErrorMessage(message);
-
-      } finally {
-        setLoading(false);
-      }
-    };
-
     fetchListings();
   }, []);
 
@@ -69,18 +59,10 @@ export function FoodListings() {
     }
 
     try {
-      const response = await fetch(
+      const result = await apiRequest<{ message?: string }>(
         `${API_BASE_URL}/api/food-listings/${id}`,
         { method: 'DELETE' }
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error || 'Unable to delete this food listing.'
-        );
-      }
 
       setListings((prevListings) =>
         prevListings.filter((listing) => listing.id !== id)
@@ -91,11 +73,9 @@ export function FoodListings() {
     } catch (error) {
       console.error('Error deleting food listing:', error);
 
-      const message = error instanceof Error
-        ? error.message
-        : 'Unable to delete this food listing.';
-
-      alert(message);
+      alert(
+        getApiErrorMessage(error, 'Unable to delete this food listing. Please try again.')
+      );
     }
   };
 
@@ -138,7 +118,7 @@ export function FoodListings() {
     }
 
     try {
-      const response = await fetch(
+      const result = await apiRequest<{ message?: string }>(
         `${API_BASE_URL}/api/food-listings/${id}/status`,
         {
           method: 'PATCH',
@@ -146,14 +126,6 @@ export function FoodListings() {
           body: JSON.stringify({ status: newStatus }),
         }
       );
-
-      const result = await response.json();
-
-      if (!response.ok) {
-        throw new Error(
-          result.error || 'Unable to update this listing’s availability.'
-        );
-      }
 
       setListings((prev) =>
         prev.map((item) =>
@@ -173,11 +145,9 @@ export function FoodListings() {
     } catch (error) {
       console.error('Error updating food listing:', error);
 
-      const message = error instanceof Error
-        ? error.message
-        : 'Unable to update this food listing.';
-
-      alert(message);
+      alert(
+        getApiErrorMessage(error, 'Unable to update this food listing. Please try again.')
+      );
     }
   };
 
@@ -231,9 +201,19 @@ export function FoodListings() {
       </div>
 
       {errorMessage && (
-        <div className="p-4 bg-red-50 text-red-700 rounded-lg text-sm flex items-center gap-2">
-          <AlertCircle size={18} />
-          <span>{errorMessage}</span>
+        <div className="p-4 bg-red-50 text-red-700 rounded-lg text-sm flex items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle size={18} />
+            <span>{errorMessage}</span>
+          </div>
+          <button
+            type="button"
+            onClick={fetchListings}
+            disabled={loading}
+            className="shrink-0 font-semibold underline disabled:opacity-50"
+          >
+            {loading ? 'Retrying...' : 'Try again'}
+          </button>
         </div>
       )}
 
@@ -299,7 +279,19 @@ export function FoodListings() {
               </tr>
             </thead>
             <tbody>
-              {filteredListings.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-sm text-gray-500">
+                    Loading food listings...
+                  </td>
+                </tr>
+              ) : errorMessage ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-sm text-red-600">
+                    Food listings could not be displayed.
+                  </td>
+                </tr>
+              ) : filteredListings.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center">
                     <AlertCircle className="mx-auto mb-2 text-[#9E9E9E]" size={48} />
