@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef } from 'react';
 import { FileText, Download, Calendar, Filter, TrendingUp } from 'lucide-react';
-import { downloadCSV, downloadPDF, getCSVFileSize, getPDFFileSize } from '../utils/reportDownload';
+import { createCSVBlob, createPDFBlob, downloadCSV, downloadPDF, getCSVFileSize, getPDFFileSize } from '../utils/reportDownload';
 import { supabase } from '../lib/supabaseClient';
 import HistoryReportPreview from '../components/HistoryReportPreview';
 import Pagination from '../components/Pagination';
@@ -197,26 +197,67 @@ export function Reports() {
     }
   };
 
-  const handleDownloadHistory = (report: HistoricalReport) => {
-    const filename =
-      `${report.report_type}-report-${report.start_date}-${report.end_date}`;
+  const downloadBlob = (blob: Blob, fileName: string) => {
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = fileName;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
+  };
 
-    if (report.format === 'csv') {
-      downloadCSV(
-        report.report_data,
-        `${filename}.csv`,
-        report.report_type,
-        report.start_date,
-        report.end_date
-      );
-    } else {
-      downloadPDF(
-        report.report_data,
-        `${filename}.pdf`,
-        report.start_date,
-        report.end_date,
-        report.report_type
-      );
+  const handleDownloadHistory = async (report: HistoricalReport) => {
+    const filename =
+      \`\${report.report_type}-report-\${report.start_date}-\${report.end_date}\`;
+    const extension = report.format === 'csv' ? 'csv' : 'pdf';
+
+    try {
+      // New reports use the original file saved in the private Storage bucket.
+      const { data: storedReport, error: lookupError } = await supabase
+        .from('generated_reports')
+        .select('storage_url')
+        .eq('id', report.id)
+        .maybeSingle();
+
+      if (lookupError) throw lookupError;
+
+      if (storedReport?.storage_url) {
+        const { data: originalFile, error: downloadError } = await supabase
+          .storage
+          .from('generated-reports')
+          .download(storedReport.storage_url);
+
+        if (downloadError || !originalFile) {
+          throw downloadError || new Error('The stored report file could not be found.');
+        }
+
+        downloadBlob(originalFile, \`\${filename}.\${extension}\`);
+        return;
+      }
+
+      // Older history entries predate Storage archiving; retain their existing fallback.
+      if (report.format === 'csv') {
+        downloadCSV(
+          report.report_data,
+          \`\${filename}.csv\`,
+          report.report_type,
+          report.start_date,
+          report.end_date
+        );
+      } else {
+        downloadPDF(
+          report.report_data,
+          \`\${filename}.pdf\`,
+          report.start_date,
+          report.end_date,
+          report.report_type
+        );
+      }
+    } catch (error) {
+      console.error('Error downloading stored report:', error);
+      alert('Failed to download the saved report file. Please try again.');
     }
   };
 
@@ -264,14 +305,31 @@ export function Reports() {
         setWasteReductionReport(reportData);
       }
 
-      // Save the generated report to history.
+      // Create the final PDF/CSV once so the uploaded and downloaded files are identical.
+      const fileBlob = reportParams.format === 'csv'
+        ? createCSVBlob(
+            reportData,
+            reportParams.type,
+            reportParams.startDate,
+            reportParams.endDate
+          )
+        : createPDFBlob(
+            reportData,
+            reportParams.startDate,
+            reportParams.endDate,
+            reportParams.type
+          );
+
+      const fileName = \`\${reportParams.type}-report-\${reportParams.startDate}-\${reportParams.endDate}.\${reportParams.format}\`;
+
+      // Save the report snapshot first; its UUID is reused for the file metadata row.
       const saveResponse = await fetch(
-        `${API_BASE_URL}/api/reports/history`,
+        \`\${API_BASE_URL}/api/reports/history\`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: `Bearer ${token}`
+            Authorization: \`Bearer \${token}\`
           },
           body: JSON.stringify({
             reportType: reportParams.type,
@@ -287,29 +345,66 @@ export function Reports() {
         throw new Error('The report was generated successfully, but could not be saved to report history.');
       }
 
+      const savedHistory = await saveResponse.json();
+      const historyId = savedHistory?.data?.id;
+
+      let originalFileArchived = false;
+
+      try {
+        const {
+          data: { session },
+          error: sessionError
+        } = await supabase.auth.getSession();
+
+        if (sessionError || !session?.user?.id || !historyId) {
+          throw new Error('Unable to identify the signed-in admin or saved report.');
+        }
+
+        const storagePath = \`\${session.user.id}/\${historyId}.\${reportParams.format}\`;
+        const contentType = reportParams.format === 'csv'
+          ? 'text/csv'
+          : 'application/pdf';
+
+        const { error: uploadError } = await supabase.storage
+          .from('generated-reports')
+          .upload(storagePath, fileBlob, {
+            contentType,
+            upsert: false
+          });
+
+        if (uploadError) throw uploadError;
+
+        const { error: metadataError } = await supabase
+          .from('generated_reports')
+          .insert({
+            id: historyId,
+            admin_uid: session.user.id,
+            report_type: reportParams.type,
+            start_date: reportParams.startDate,
+            end_date: reportParams.endDate,
+            data_coverage_description: \`Generated \${reportParams.type} report covering \${reportParams.startDate} to \${reportParams.endDate}.\`,
+            report_size_bytes: fileBlob.size,
+            file_format: reportParams.format,
+            storage_url: storagePath
+          });
+
+        if (metadataError) throw metadataError;
+        originalFileArchived = true;
+      } catch (archiveError) {
+        console.error('Report file archival failed:', archiveError);
+      }
+
+      // Download the exact same Blob that was uploaded (or attempted to be uploaded).
+      downloadBlob(fileBlob, fileName);
+
       // Refresh Recent Reports.
       await loadRecentReports();
 
-
-      if (reportParams.format === 'csv') {
-        downloadCSV(
-          reportData,
-          `${reportParams.type}-report-${reportParams.startDate}-${reportParams.endDate}.csv`,
-          reportParams.type,
-          reportParams.startDate,
-          reportParams.endDate
-        );
-      } else if (reportParams.format === 'pdf') {
-        downloadPDF(
-          reportData,
-          `${reportParams.type}-report-${reportParams.startDate}-${reportParams.endDate}.pdf`,
-          reportParams.startDate,
-          reportParams.endDate,
-          reportParams.type
-        );
-      }
-
-      alert('Report generated successfully!');
+      alert(
+        originalFileArchived
+          ? 'Report generated and saved successfully!'
+          : 'Report generated and downloaded, but the original file could not be archived. Recent Reports may use the saved report data instead.'
+      );
     } catch (error) {
       console.error('Error generating report:', error);
 
