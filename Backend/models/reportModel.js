@@ -25,44 +25,32 @@ class ReportModel {
         const listingRows = listings || [];
         const listingIds = listingRows.map(listing => listing.id);
 
-        // 3. Initialise claim data.
-        let successfulClaims = [];
-        let cancelledClaims = [];
+        // 3. Fetch relevant claims in one database request.
+        // The previous implementation made separate sequential requests
+        // for completed and cancelled claims.
+        let successfulClaimsCount = 0;
+        const cancelledListingIds = new Set();
 
-        // 4. Get claims associated with these listings.
         if (listingIds.length > 0) {
-            // Successful claims: completed and checked in.
-            const {
-                data: completedData,
-                error: completedError
-            } = await supabase
+            const { data: claimRows, error: claimsError } = await supabase
                 .from('claims')
-                .select('id, listing_id')
+                .select('listing_id, status, checked_in')
                 .in('listing_id', listingIds)
-                .eq('status', 'completed')
-                .eq('checked_in', true);
+                .in('status', ['completed', 'cancelled']);
 
-            if (completedError) {
-                throw completedError;
+            if (claimsError) {
+                throw claimsError;
             }
 
-            successfulClaims = completedData || [];
+            (claimRows || []).forEach(claim => {
+                if (claim.status === 'completed' && claim.checked_in === true) {
+                    successfulClaimsCount += 1;
+                }
 
-            // Cancelled claims.
-            const {
-                data: cancelledData,
-                error: cancelledError
-            } = await supabase
-                .from('claims')
-                .select('id, listing_id')
-                .in('listing_id', listingIds)
-                .eq('status', 'cancelled');
-
-            if (cancelledError) {
-                throw cancelledError;
-            }
-
-            cancelledClaims = cancelledData || [];
+                if (claim.status === 'cancelled') {
+                    cancelledListingIds.add(claim.listing_id);
+                }
+            });
         }
 
         // 5. Count listings created in the selected date range.
@@ -75,7 +63,7 @@ class ReportModel {
 
         // 7. Count successful distributions.
         // Assumption: one successful claim represents one portion.
-        const totalPaxDistributed = successfulClaims.length;
+        const totalPaxDistributed = successfulClaimsCount;
 
         // 8. Calculate remaining portions.
         const totalPaxRemaining = listingRows.reduce(
@@ -89,12 +77,7 @@ class ReportModel {
             (totalPaxDistributed * 0.4).toFixed(2)
         );
 
-        // 10. Collect listing IDs with cancelled claims.
-        const cancelledListingIds = new Set(
-            cancelledClaims.map(claim => claim.listing_id)
-        );
-
-        // 11. Collect listing IDs whose pickup period has ended.
+        // 10. Collect listing IDs whose pickup period has ended.
         const now = new Date();
 
         const expiredListingIds = new Set(
@@ -107,14 +90,14 @@ class ReportModel {
                 .map(listing => listing.id)
         );
 
-        // 12. Count unique listings that have cancelled claims
+        // 11. Count unique listings that have cancelled claims
         // or whose pickup period has ended.
         const cancelledOrExpiredListings = new Set([
             ...cancelledListingIds,
             ...expiredListingIds
         ]).size;
 
-        // 13. Return the summary report data.
+        // 12. Return the summary report data.
         return {
             data_coverage: totalFoodListings,
             totalFoodListings,
