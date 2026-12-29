@@ -118,13 +118,12 @@ function formatCSVValue(value: unknown): string {
     return String(value);
 }
 
-export function downloadCSV(
+export function createCSVBlob(
     reportData: Record<string, unknown>,
-    fileName: string,
     reportType?: string,
     startDate?: string,
     endDate?: string
-) {
+): Blob {
     const csvContent = buildCSV(
         reportData,
         reportType,
@@ -133,9 +132,24 @@ export function downloadCSV(
     );
 
     // BOM helps Excel display UTF-8 characters correctly.
-    const blob = new Blob(['\uFEFF', csvContent], {
+    return new Blob(['\uFEFF', csvContent], {
         type: 'text/csv;charset=utf-8;'
     });
+}
+
+export function downloadCSV(
+    reportData: Record<string, unknown>,
+    fileName: string,
+    reportType?: string,
+    startDate?: string,
+    endDate?: string
+) {
+    const blob = createCSVBlob(
+        reportData,
+        reportType,
+        startDate,
+        endDate
+    );
 
     const url = window.URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -527,6 +541,22 @@ export function getPDFFileSize(
     );
 
     return doc.output('blob').size;
+}
+
+export function createPDFBlob(
+    reportData: Record<string, unknown>,
+    startDate?: string,
+    endDate?: string,
+    reportType?: string
+): Blob {
+    const doc = createPDFDocument(
+        reportData,
+        startDate,
+        endDate,
+        reportType
+    );
+
+    return doc.output('blob');
 }
 
 export function downloadPDF(
