@@ -210,7 +210,7 @@ export function Reports() {
 
   const handleDownloadHistory = async (report: HistoricalReport) => {
     const filename =
-      \`\${report.report_type}-report-\${report.start_date}-\${report.end_date}\`;
+      `${report.report_type}-report-${report.start_date}-${report.end_date}`;
     const extension = report.format === 'csv' ? 'csv' : 'pdf';
 
     try {
@@ -233,7 +233,7 @@ export function Reports() {
           throw downloadError || new Error('The stored report file could not be found.');
         }
 
-        downloadBlob(originalFile, \`\${filename}.\${extension}\`);
+        downloadBlob(originalFile, `${filename}.${extension}`);
         return;
       }
 
@@ -241,7 +241,7 @@ export function Reports() {
       if (report.format === 'csv') {
         downloadCSV(
           report.report_data,
-          \`\${filename}.csv\`,
+          `${filename}.csv`,
           report.report_type,
           report.start_date,
           report.end_date
@@ -249,7 +249,7 @@ export function Reports() {
       } else {
         downloadPDF(
           report.report_data,
-          \`\${filename}.pdf\`,
+          `${filename}.pdf`,
           report.start_date,
           report.end_date,
           report.report_type
@@ -320,16 +320,16 @@ export function Reports() {
             reportParams.type
           );
 
-      const fileName = \`\${reportParams.type}-report-\${reportParams.startDate}-\${reportParams.endDate}.\${reportParams.format}\`;
+      const fileName = `${reportParams.type}-report-${reportParams.startDate}-${reportParams.endDate}.${reportParams.format}`;
 
       // Save the report snapshot first; its UUID is reused for the file metadata row.
       const saveResponse = await fetch(
-        \`\${API_BASE_URL}/api/reports/history\`,
+        `${API_BASE_URL}/api/reports/history`,
         {
           method: 'POST',
           headers: {
             'Content-Type': 'application/json',
-            Authorization: \`Bearer \${token}\`
+            Authorization: `Bearer ${token}`
           },
           body: JSON.stringify({
             reportType: reportParams.type,
@@ -360,7 +360,7 @@ export function Reports() {
           throw new Error('Unable to identify the signed-in admin or saved report.');
         }
 
-        const storagePath = \`\${session.user.id}/\${historyId}.\${reportParams.format}\`;
+        const storagePath = `${session.user.id}/${historyId}.${reportParams.format}`;
         const contentType = reportParams.format === 'csv'
           ? 'text/csv'
           : 'application/pdf';
@@ -382,7 +382,7 @@ export function Reports() {
             report_type: reportParams.type,
             start_date: reportParams.startDate,
             end_date: reportParams.endDate,
-            data_coverage_description: \`Generated \${reportParams.type} report covering \${reportParams.startDate} to \${reportParams.endDate}.\`,
+            data_coverage_description: `Generated ${reportParams.type} report covering ${reportParams.startDate} to ${reportParams.endDate}.`,
             report_size_bytes: fileBlob.size,
             file_format: reportParams.format,
             storage_url: storagePath
