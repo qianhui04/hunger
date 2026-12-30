@@ -289,6 +289,8 @@ export function AbuseSafety() {
             // AI analysis
             AI_SERVICE_BUSY:
                 'The AI service is currently experiencing high demand. Please try again shortly.',
+            AI_PROVIDERS_UNAVAILABLE:
+                'Both AI providers are temporarily unavailable. Please try again later.',
             AI_CONFIGURATION_ERROR:
                 'The AI service is not configured correctly. Please contact the system administrator.',
             AI_ANALYSIS_FAILED:
@@ -1213,16 +1215,16 @@ export function AbuseSafety() {
 
                                         <span
                                             className={`text-xs font-semibold px-2 py-1 rounded-full ${currentTicket.ai_confidence_level === 'Very High'
-                                                    ? 'bg-emerald-100 text-emerald-800'
-                                                    : currentTicket.ai_confidence_level === 'High'
-                                                        ? 'bg-green-50 text-green-700'
-                                                        : currentTicket.ai_confidence_level === 'Moderate'
-                                                            ? 'bg-blue-50 text-blue-700'
-                                                            : currentTicket.ai_confidence_level === 'Low'
-                                                                ? 'bg-amber-50 text-amber-700'
-                                                                : currentTicket.ai_confidence_level === 'Very Low'
-                                                                    ? 'bg-red-50 text-red-700'
-                                                                    : 'bg-gray-100 text-gray-500'
+                                                ? 'bg-emerald-100 text-emerald-800'
+                                                : currentTicket.ai_confidence_level === 'High'
+                                                    ? 'bg-green-50 text-green-700'
+                                                    : currentTicket.ai_confidence_level === 'Moderate'
+                                                        ? 'bg-blue-50 text-blue-700'
+                                                        : currentTicket.ai_confidence_level === 'Low'
+                                                            ? 'bg-amber-50 text-amber-700'
+                                                            : currentTicket.ai_confidence_level === 'Very Low'
+                                                                ? 'bg-red-50 text-red-700'
+                                                                : 'bg-gray-100 text-gray-500'
                                                 }`}
                                         >
                                             {currentTicket.ai_confidence_level || 'Not Available'}

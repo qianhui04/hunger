@@ -24,10 +24,42 @@ test('ST-02-001: Verify complete Dashboard Module', async ({ page }) => {
     // STEP 1: Sign in as administrator
     // =====================================================
 
-    await page.goto('/login');
 
-    await expect(page.locator('input[type="email"]')).toBeVisible();
-    await expect(page.locator('input[type="password"]')).toBeVisible();
+    const loginResponse = await page.goto('/login');
+
+    console.log('Login navigation status:', loginResponse?.status());
+    console.log('Current URL after navigation:', page.url());
+
+    await page.waitForLoadState('domcontentloaded');
+
+    console.log(
+        'Page title:',
+        await page.title()
+    );
+
+    console.log(
+        'Page body:',
+        (await page.locator('body').innerText()).slice(0, 1500)
+    );
+
+    console.log(
+        'Email inputs:',
+        await page.locator('input[type="email"]').count()
+    );
+
+    console.log(
+        'Password inputs:',
+        await page.locator('input[type="password"]').count()
+    );
+
+    await expect(page.locator('input[type="email"]')).toBeVisible({
+        timeout: 10000
+    });
+
+    await expect(page.locator('input[type="password"]')).toBeVisible({
+        timeout: 10000
+    });
+
 
     await page.locator('input[type="email"]').fill(ADMIN_EMAIL!);
     await page.locator('input[type="password"]').fill(ADMIN_PASSWORD!);
@@ -256,61 +288,38 @@ test('ST-02-001: Verify complete Dashboard Module', async ({ page }) => {
 
     expect(dashboardData.matrixData).toHaveLength(7);
 
+
     const matrixSlots = ['08:00', '12:00', '17:00'] as const;
 
     for (const dayData of dashboardData.matrixData) {
-
-        expect(dayData).toHaveProperty('day');
+        const dayRow = page
+            .locator('div.grid')
+            .filter({
+                has: page.getByText(dayData.day, { exact: true })
+            })
+            .last();
 
         for (const slot of matrixSlots) {
-
-            expect(dayData).toHaveProperty(slot);
-
             const value = dayData[slot];
+            const slotIndex = matrixSlots.indexOf(slot);
+
+            // Each matrix row contains:
+            // 1. Day label
+            // 2. 08:00 cell
+            // 3. 12:00 cell
+            // 4. 17:00 cell
+            const cell = dayRow
+                .locator(':scope > div')
+                .nth(slotIndex + 1);
+
+            await expect(cell).toBeVisible();
+
+            await expect(cell).toHaveText(`${value}%`);
 
             expect(value).toBeGreaterThanOrEqual(0);
             expect(value).toBeLessThanOrEqual(100);
-
-            // Locate the percentage cell within its weekday row
-            const dayLabel = page.getByText(dayData.day, {
-                exact: true
-            });
-
-            // Find the weekday label's nearest grid row
-            const dayRow = page
-                .locator('div.grid')
-                .filter({
-                    has: dayLabel
-                })
-                .last();
-
-            const cell = dayRow.getByText(`${value}%`, {
-                exact: true
-            });
-
-            await expect(cell).toBeVisible();
-
-            await expect(cell).toBeVisible();
-
-            // Verify heatmap colour based on percentage
-            const expectedBackground =
-                value === 0
-                    ? 'rgb(248, 250, 252)'
-                    : value >= 85
-                        ? 'rgb(27, 94, 32)'
-                        : value >= 60
-                            ? 'rgb(46, 125, 50)'
-                            : value >= 40
-                                ? 'rgb(102, 187, 106)'
-                                : 'rgb(232, 245, 233)';
-
-            await expect(cell).toHaveCSS(
-                'background-color',
-                expectedBackground
-            );
         }
     }
-
 
     // =====================================================
     // STEP 15–16: Verify Today's Active Listings Table

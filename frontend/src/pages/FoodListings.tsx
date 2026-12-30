@@ -299,7 +299,19 @@ export function FoodListings() {
               </tr>
             </thead>
             <tbody>
-              {filteredListings.length === 0 ? (
+              {loading ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-sm text-gray-500">
+                    Loading food listings...
+                  </td>
+                </tr>
+              ) : errorMessage ? (
+                <tr>
+                  <td colSpan={9} className="py-12 text-center text-sm text-gray-500">
+                    Food listings could not be displayed.
+                  </td>
+                </tr>
+              ) : filteredListings.length === 0 ? (
                 <tr>
                   <td colSpan={9} className="py-12 text-center">
                     <AlertCircle className="mx-auto mb-2 text-[#9E9E9E]" size={48} />
