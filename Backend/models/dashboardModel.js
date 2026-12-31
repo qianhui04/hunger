@@ -23,7 +23,8 @@ class DashboardModel {
                     id
                 )
             `)
-            .eq('claims.checked_in', true);
+            .eq('claims.checked_in', true)
+            .eq('claims.status', 'completed');
 
         if (listingsError) {
             throw new Error(listingsError.message);

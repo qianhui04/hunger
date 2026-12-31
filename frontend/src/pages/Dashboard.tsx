@@ -19,9 +19,9 @@ const statusStyles = {
 
 interface HeatmapRow {
   day: string;
-  '08:00': number;
-  '12:00': number;
-  '17:00': number;
+  '08:00': number | null;
+  '12:00': number | null;
+  '17:00': number | null;
 }
 
 const getLocalDateString = (date: Date) => {
@@ -964,7 +964,7 @@ export function Dashboard() {
                   <h2 className="text-base sm:text-lg font-bold text-[#212121]">Collection Success by Day and Time</h2>
                 </div>
                 <p className="text-xs sm:text-sm text-[#9E9E9E]">
-                  Shows the percentage of listed food that successfully gets claimed during different times of the day.
+                  Shows the percentage of offered portions successfully collected, grouped by scheduled pickup day and time.
                 </p>
               </div>
 
@@ -992,14 +992,14 @@ export function Dashboard() {
                       <div key={row.day} className="grid grid-cols-[75px_1fr_1fr_1fr] sm:grid-cols-[90px_1fr_1fr_1fr] gap-1.5 sm:gap-2 items-center">
                         <div className="text-xs sm:text-sm font-bold text-gray-600 text-left pl-1 truncate">{row.day}</div>
 
-                        <div className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['08:00'])}`}>
-                          {row['08:00']}%
+                        <div title={row['08:00'] === null ? 'No distribution records' : `${row['08:00']}% collected`} className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['08:00'] ?? 0)}`}>
+                          {row['08:00'] === null ? '—' : `${row['08:00']}%`}
                         </div>
-                        <div className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['12:00'])}`}>
-                          {row['12:00']}%
+                        <div title={row['12:00'] === null ? 'No distribution records' : `${row['12:00']}% collected`} className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['12:00'] ?? 0)}`}>
+                          {row['12:00'] === null ? '—' : `${row['12:00']}%`}
                         </div>
-                        <div className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['17:00'])}`}>
-                          {row['17:00']}%
+                        <div title={row['17:00'] === null ? 'No distribution records' : `${row['17:00']}% collected`} className={`py-2.5 sm:py-3 rounded-lg text-xs sm:text-sm font-bold tracking-wide text-center transition-all ${getMatrixCellColor(row['17:00'] ?? 0)}`}>
+                          {row['17:00'] === null ? '—' : `${row['17:00']}%`}
                         </div>
                       </div>
                     ))}
@@ -1012,7 +1012,7 @@ export function Dashboard() {
                 {/* 0% Box */}
                 <div className="flex items-center gap-1.5 px-2 py-0.5 bg-slate-50 rounded border border-slate-200">
                   <span className="w-2.5 h-2.5 rounded-sm bg-slate-100 border border-slate-300" />
-                  <span>0% (No Food)</span>
+                  <span>— (No data) / 0%</span>
                 </div>
 
                 {/* 1%-39% Box */}

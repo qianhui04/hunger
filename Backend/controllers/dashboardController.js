@@ -11,16 +11,6 @@ exports.getMainOverviewMetrics = async (req, res) => {
         // 1. Invoke Model layer to execute database selection operation
         const { listings, users, violatedListings } = await DashboardModel.getDashboardData();
 
-        // Fallback initialization block if listings are blank
-        if (listings.length === 0) {
-            return res.status(200).json({
-                stats: { total_listings: 0, pax_distributed: 0, food_saved: 0, total_users: 0, violated_listings: violatedListings },
-                chartData: { foodTypeDistribution: [], locationActivity: [], weeklyActivity: [] },
-                matrixData: SUNDAY_FIRST_ORDER.map(day => ({ day, '08:00': 0, '12:00': 0, '17:00': 0 })),
-                todayListings: []
-            });
-        }
-
         // 2. Perform algorithmic conversions & data mapping
         const total_listings = listings.length;
         let pax_distributed = 0;
@@ -40,7 +30,7 @@ exports.getMainOverviewMetrics = async (req, res) => {
             const pickupEnd = new Date(item.pickup_end);
             const diff = pickupEnd - now;
 
-            return diff > 0 && diff <= 30 * 60 * 1000;
+            return item.status === 'available' && item.pax_remaining > 0 && diff > 0 && diff <= 30 * 60 * 1000;
         });
 
         const expiring_soon = expiringSoonListings.length;
@@ -54,7 +44,8 @@ exports.getMainOverviewMetrics = async (req, res) => {
         // Calculate the selected week's Sunday to Saturday date range
         const weekDate = req.query.weekDate;
 
-        let referenceDate = new Date();
+        const malaysiaDate = value => new Date(new Date(value).getTime() + 8 * 3600000);
+        let referenceDate = malaysiaDate(now);
 
         if (weekDate) {
             if (!/^\d{4}-\d{2}-\d{2}$/.test(weekDate)) {
@@ -64,13 +55,13 @@ exports.getMainOverviewMetrics = async (req, res) => {
             }
 
             const [year, month, day] = weekDate.split('-').map(Number);
-            referenceDate = new Date(year, month - 1, day);
+            referenceDate = new Date(Date.UTC(year, month - 1, day));
 
             // Reject invalid calendar dates
             if (
-                referenceDate.getFullYear() !== year ||
-                referenceDate.getMonth() !== month - 1 ||
-                referenceDate.getDate() !== day
+                referenceDate.getUTCFullYear() !== year ||
+                referenceDate.getUTCMonth() !== month - 1 ||
+                referenceDate.getUTCDate() !== day
             ) {
                 return res.status(400).json({
                     error: 'Invalid calendar date.'
@@ -79,15 +70,15 @@ exports.getMainOverviewMetrics = async (req, res) => {
         }
 
         const startOfWeek = new Date(referenceDate);
-        startOfWeek.setDate(referenceDate.getDate() - referenceDate.getDay());
-        startOfWeek.setHours(0, 0, 0, 0);
+        startOfWeek.setUTCDate(referenceDate.getUTCDate() - referenceDate.getUTCDay());
+        startOfWeek.setUTCHours(0, 0, 0, 0);
 
         const endOfWeek = new Date(startOfWeek);
-        endOfWeek.setDate(startOfWeek.getDate() + 6);
-        endOfWeek.setHours(23, 59, 59, 999);
+        endOfWeek.setUTCDate(startOfWeek.getUTCDate() + 6);
+        endOfWeek.setUTCHours(23, 59, 59, 999);
 
         const weeklyDistribution = listings.filter(item => {
-            const date = new Date(item.created_at);
+            const date = malaysiaDate(item.created_at);
             return date >= startOfWeek && date <= endOfWeek;
         });
 
@@ -106,7 +97,7 @@ exports.getMainOverviewMetrics = async (req, res) => {
         }, {});
 
         const getDayKey = (date) => {
-            return DAYS[new Date(date).getDay()];
+            return DAYS[malaysiaDate(date).getUTCDay()];
         }
 
         const createWeeklyBreakdown = () => {
@@ -140,9 +131,10 @@ exports.getMainOverviewMetrics = async (req, res) => {
         }, {});
 
         listings.forEach(item => {
-            const dateObj = new Date(item.created_at);
-            const dayName = DAYS[dateObj.getDay()];
-            const hour = dateObj.getHours();
+            if (!item.pickup_start) return;
+            const dateObj = malaysiaDate(item.pickup_start);
+            const dayName = DAYS[dateObj.getUTCDay()];
+            const hour = dateObj.getUTCHours();
 
             let chosenSlot = '12:00';
             if (hour < 11) chosenSlot = '08:00';
@@ -155,16 +147,16 @@ exports.getMainOverviewMetrics = async (req, res) => {
 
         const matrixData = SUNDAY_FIRST_ORDER.map(day => ({
             day,
-            '08:00': matrixTracker[day]['08:00'].totalPax === 0 ? 0 : Math.round((matrixTracker[day]['08:00'].distributedPax / matrixTracker[day]['08:00'].totalPax) * 100),
-            '12:00': matrixTracker[day]['12:00'].totalPax === 0 ? 0 : Math.round((matrixTracker[day]['12:00'].distributedPax / matrixTracker[day]['12:00'].totalPax) * 100),
-            '17:00': matrixTracker[day]['17:00'].totalPax === 0 ? 0 : Math.round((matrixTracker[day]['17:00'].distributedPax / matrixTracker[day]['17:00'].totalPax) * 100)
+            '08:00': matrixTracker[day]['08:00'].totalPax === 0 ? null : Math.round((matrixTracker[day]['08:00'].distributedPax / matrixTracker[day]['08:00'].totalPax) * 100),
+            '12:00': matrixTracker[day]['12:00'].totalPax === 0 ? null : Math.round((matrixTracker[day]['12:00'].distributedPax / matrixTracker[day]['12:00'].totalPax) * 100),
+            '17:00': matrixTracker[day]['17:00'].totalPax === 0 ? null : Math.round((matrixTracker[day]['17:00'].distributedPax / matrixTracker[day]['17:00'].totalPax) * 100)
         }));
 
-        const startOfToday = new Date(); startOfToday.setHours(0, 0, 0, 0);
-        const endOfToday = new Date(); endOfToday.setHours(23, 59, 59, 999);
+        const startOfToday = malaysiaDate(now); startOfToday.setUTCHours(0, 0, 0, 0);
+        const endOfToday = malaysiaDate(now); endOfToday.setUTCHours(23, 59, 59, 999);
 
         const todayListings = listings.filter(item => {
-            const date = new Date(item.created_at);
+            const date = malaysiaDate(item.created_at);
             return date >= startOfToday && date <= endOfToday;
         });
 
