@@ -201,6 +201,7 @@ function createPDFDocument(
         day: "2-digit",
         month: "short",
         year: "numeric",
+        timeZone: 'Asia/Kuala_Lumpur',
     });
 
     const reportTitle = getReportTitle(reportType ?? "summary");
@@ -410,86 +411,79 @@ function createPDFDocument(
         y += 8;
     }
 
-    Object.entries(reportData).filter(([key]) => !['keyFindingsAndRecommendations', 'conclusion', 'dataLimitations'].includes(key)).forEach(([key, value]) => {
-        if (
-            Array.isArray(value) &&
-            value.length > 0 &&
-            value.every(
-                item =>
-                    item !== null &&
-                    typeof item === 'object' &&
-                    !Array.isArray(item)
-            )
-        ) {
-            // Arrays of objects become tables automatically.
-            drawTable(
-                key,
-                value as Record<string, unknown>[]
-            );
-        } else {
-            // Ordinary metrics remain label + value.
-            const displayValue =
-                value !== null &&
-                    typeof value === 'object' &&
-                    !Array.isArray(value)
-                    ? Object.entries(value as Record<string, unknown>)
-                        .map(([key, val]) => `${formatColumnName(key)}: ${val}`)
-                        .join(' | ')
-                    : Array.isArray(value)
-                        ? value.map(String).join(', ')
-                        : String(value ?? '');
-
-            const label = formatColumnName(key);
-            const labelText = `${label}: `;
-
-            doc.setFontSize(10);
-            doc.setFont("helvetica", "bold");
-
-            const labelWidth = doc.getTextWidth(labelText);
-            const valueWidth = contentWidth - labelWidth;
-
-            const valueLines = doc.splitTextToSize(
-                displayValue,
-                valueWidth > 20 ? valueWidth : contentWidth
-            );
-
-            const lineHeight = 5;
-            const textHeight = valueLines.length * lineHeight;
-
-            checkPageSpace(textHeight + 7);
-
-            // Draw the label in bold
-            doc.setFont("helvetica", "bold");
-            doc.setTextColor(31, 78, 58);
-            doc.text(labelText, margin, y);
-
-            // Draw the value beside the label
-            doc.setFont("helvetica", "normal");
-            doc.setTextColor(70, 80, 74);
-
-            if (valueWidth > 20) {
-                doc.text(valueLines, margin + labelWidth, y);
-            } else {
-                // If the label is too long, put the value on the next line.
-                doc.text(valueLines, margin, y + lineHeight);
-            }
-
-            const actualTextHeight =
-                valueWidth > 20
-                    ? textHeight
-                    : lineHeight + textHeight;
-
-            const separatorY = y + actualTextHeight + 2;
-
-            doc.setDrawColor(225, 232, 226);
-            doc.setLineWidth(0.2);
-            doc.line(margin, separatorY, pageWidth - margin, separatorY);
-
-            doc.setTextColor(0, 0, 0);
-            y = separatorY + 5;
+    const d = reportData as Record<string, any>;
+    const kind = reportType ?? 'summary';
+    const fmt = (v: unknown, unit = '') => v == null ? 'N/A' : typeof v === 'number' ? v.toLocaleString('en-MY', {maximumFractionDigits: 2}) + unit : String(v);
+    function heading(label: string) {
+        checkPageSpace(24);
+        doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(...darkGreen);
+        doc.text(label, margin, y); y += 9;
+    }
+    function cards(items: [string, unknown, string?][]) {
+        const width = (contentWidth - 8)/3;
+        for(let i=0;i<items.length;i+=3) {
+            checkPageSpace(25);
+            items.slice(i,i+3).forEach(([label,value,unit],j)=>{
+                const x=margin+j*(width+4);
+                doc.setFillColor(...lightGreen); doc.roundedRect(x,y,width,22,2,2,'F');
+                doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...grey);
+                doc.text(label,x+3,y+6);
+                doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(...darkGreen);
+                doc.text(fmt(value,unit),x+3,y+16);
+            });
+            y+=26;
         }
-    });
-
+        y+=4;
+    }
+    function bars(title:string, rows: {name:string; offered:number; collected:number}[]) {
+        if(!rows.length)return;
+        checkPageSpace(22+rows.length*12);
+        heading(title);
+        const max=Math.max(1,...rows.map(r=>Math.max(r.offered,r.collected)));
+        const w=contentWidth-72;
+        doc.setFontSize(8); doc.setFont('helvetica','normal');
+        for(const row of rows){
+            doc.setTextColor(...grey); doc.text(doc.splitTextToSize(row.name,58).slice(0,2),margin,y+3);
+            doc.setFillColor(205,222,210); doc.rect(margin+60,y,w*row.offered/max,3,'F');
+            doc.setFillColor(...darkGreen); doc.rect(margin+60,y+4,w*row.collected/max,3,'F');
+            y+=12;
+        }
+        doc.setTextColor(...grey); doc.text('Light green: offered / registered    Dark green: collected / active',margin,y); y+=10;
+    }
+    const table = (title:string, rows:any[], project:(r:any)=>Record<string,unknown>) => {
+        if(rows?.length) drawTable(title,rows.map(project));
+    };
+    heading('01 Performance Overview');
+    if(kind==='summary'||kind==='food-listings'){
+        cards([['Food Listings',d.totalFoodListings??d.data_coverage],['Food Offered',d.totalFoodOffered,' pax'],['Food Collected',d.totalPaxDistributed,' pax'],['Fulfilment Rate',d.fulfilmentRate,'%'],['Remaining Portions',d.totalPaxRemaining],kind==='summary'?['Estimated Food Saved',d.totalFoodSaved,' kg']:['Avg. Pickup Window',d.averagePickUpDuration,' hrs']]);
+        if(kind==='summary'){
+            const rows=d.weeklyDistribution||[];
+            bars('02 Weekly Distribution',rows.slice(-8).map((r:any)=>({name:r.week_start,offered:r.offered,collected:r.collected})));
+            table('Weekly Distribution Details',rows,r=>({'Week Starting':r.week_start,Offered:r.offered,Collected:r.collected,Rate:fmt(r.offered?100*r.collected/r.offered:null,'%')}));
+            if(d.completedListings!=null) cards([['Not Available Listings',d.completedListings],['Expired or Cancelled Claim',d.cancelledOrExpiredListings]]);
+        }else{
+            const types=d.foodTypePerformance||[];
+            bars('02 Food Type Performance',[...types].sort((a,b)=>b.offered-a.offered).slice(0,5).map(r=>({name:r.food_type,offered:r.offered,collected:r.collected})));
+            table('Food Type Details',types,r=>({'Food Type':r.food_type,Offered:r.offered,Collected:r.collected,Rate:fmt(r.offered?100*r.collected/r.offered:null,'%')}));
+            table('03 Distribution Timing',d.distributionTiming,r=>({Period:r.period,Offered:r.offered,Collected:r.collected,Rate:fmt(r.offered?100*r.collected/r.offered:null,'%')}));
+            table('Dietary Preferences',d.dietary_preferences,r=>({Preference:r.name,Listings:r.value}));
+        }
+    }else if(kind==='user-activity'){
+        cards([['Registered Users',d.totalRegisteredUsers],['Active Users',d.totalActiveUsers],['Beneficiaries',d.totalUsersSuccessfullyClaimed],['Successful Claims',d.totalSuccessfulClaims],['Cancelled Claims',d.totalCancelledClaims],['Collections per Beneficiary',d.totalUsersSuccessfullyClaimed?d.totalSuccessfulClaims/d.totalUsersSuccessfullyClaimed:null]]);
+        bars('02 Participation Analysis',[{name:'Providers',offered:d.totalProviders,collected:d.activeProviders},{name:'Receivers',offered:d.totalReceivers,collected:d.activeReceivers},{name:'All Users',offered:d.totalRegisteredUsers,collected:d.totalActiveUsers}].filter(r=>Number.isFinite(r.offered)&&Number.isFinite(r.collected)));
+        table('Participation Details',[{role:'Providers',total:d.totalProviders,active:d.activeProviders},{role:'Receivers',total:d.totalReceivers,active:d.activeReceivers}],r=>({Role:r.role,Registered:fmt(r.total),Active:fmt(r.active)}));
+    }else if(kind==='location-activity'){
+        const rows=d.mostPickUpLocation||[];
+        const offered=rows.reduce((s:number,r:any)=>s+Number(r.pax_offered||0),0);
+        const collected=rows.reduce((s:number,r:any)=>s+Number(r.pax_distributed||0),0);
+        cards([['Food Offered',offered,' pax'],['Food Collected',collected,' pax'],['Fulfilment Rate',offered?100*collected/offered:null,'%']]);
+        bars('02 Location Distribution',[...rows].sort((a,b)=>b.pax_offered-a.pax_offered).slice(0,5).map(r=>({name:r.pickup_location,offered:r.pax_offered||0,collected:r.pax_distributed||0})));
+        table('03 Location Performance',rows,r=>({'Pickup Location':r.pickup_location,Offered:fmt(r.pax_offered),Collected:r.pax_distributed,Rate:fmt(r.fulfilment_rate,'%')}));
+    }else if(kind==='waste-reduction'){
+        const pair=d.foodOfferedVsCollected||{};
+        cards([['Estimated Food Recovered',d.estimatedFoodSavedKg,' kg'],['Food Offered',pair.offered,' pax'],['Food Collected',pair.collected,' pax'],['Collection Rate',d.foodCollectionRate,'%'],['Unclaimed Portions',d.unclaimedPortions],['Collections in Period',d.totalPaxSuccessfullyServed]]);
+        table('02 Food Recovery Trend',d.foodSavedTrend,r=>({Date:r.date,'Estimated kg':fmt(r.foodSavedKg)}));
+    }
     function analysisParagraph(label: string, value: unknown) {
         if (value == null || value === '') return;
         doc.setFont('helvetica', 'bold');
@@ -516,6 +510,10 @@ function createPDFDocument(
         doc.text('Key Findings & Recommendations', margin, y);
         y += 9;
         for (const [index, item] of reportData.keyFindingsAndRecommendations.entries()) {
+            doc.setFontSize(10); doc.setFont('helvetica','normal');
+            const values = [item.finding,item.recommendation,item.expected_impact,item.follow_up_indicators];
+            const height = values.reduce((sum,value)=>sum+(value?doc.splitTextToSize(String(value),contentWidth).length*5+10:0),0);
+            checkPageSpace(Math.min(height, pageHeight-45));
             analysisParagraph('Key Finding ' + (index + 1), item.finding);
             analysisParagraph('Strategic Recommendation', item.recommendation);
             analysisParagraph('Expected Impact', item.expected_impact);
