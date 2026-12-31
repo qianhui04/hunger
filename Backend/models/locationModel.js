@@ -4,12 +4,19 @@ const supabase = require('../config/supabase');
 class LocationModel {
 
     static async getAllLocations() {
-        const { data, error } = await supabase
-            .from('location_operational_metrics_table')
-            .select('id, event_name, location, pax_total, pax_remaining, status, lat, lng, pax_reserved, pax_collected, reservation_rate, fulfillment_rate');
-
-        if (error) throw new Error(error.message);
-        return data || [];
+        const records = [];
+        const pageSize = 500;
+        for (let offset = 0; ; offset += pageSize) {
+            const { data, error } = await supabase
+                .from('location_operational_metrics_table')
+                .select('id, event_name, location, pax_total, pax_remaining, status, lat, lng, pax_reserved, pax_collected, reservation_rate, fulfillment_rate')
+                .order('id', { ascending: true })
+                .range(offset, offset + pageSize - 1);
+            if (error) throw new Error(error.message);
+            records.push(...(data || []));
+            if (!data || data.length < pageSize) break;
+        }
+        return records;
     }
 
     static async getOperationalMetrics({ search, filter }) {

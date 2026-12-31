@@ -31,6 +31,7 @@ L.Icon.Default.mergeOptions({
 type LocationMarkerOptions = L.MarkerOptions & {
   fulfillmentTotal?: number;
   fulfillmentCount?: number;
+  listingCount?: number;
 };
 
 interface LocationItem {
@@ -601,8 +602,8 @@ export function LocationActivity() {
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
         {[
           { title: 'Active Listings', value: metrics.availableEvent, icon: MapPin, color: 'text-[#2E7D32]', bg: 'bg-[#E8F5E9]' },
-          { title: 'Avg. Reservation Rate', value: `${metrics.avgReservationRate}%`, icon: BookmarkCheck, color: 'text-[#1565C0]', bg: 'bg-[#E3F2FD]' },
-          { title: 'Avg. Pickup Rate', value: `${metrics.avgFulfillmentRate}%`, icon: Calendar, color: 'text-[#66BB6A]', bg: 'bg-[#E8F5E9]' },
+          { title: 'Overall Reservation Rate', value: `${metrics.avgReservationRate}%`, icon: BookmarkCheck, color: 'text-[#1565C0]', bg: 'bg-[#E3F2FD]' },
+          { title: 'Overall Fulfilment Rate', value: `${metrics.avgFulfillmentRate}%`, icon: Calendar, color: 'text-[#66BB6A]', bg: 'bg-[#E8F5E9]' },
           { title: 'Total Pax Distributed', value: (metrics.totalPaxDistributed || 0).toLocaleString(), icon: Users, color: 'text-[#338A3E]', bg: 'bg-[#E8F5E9]' },
         ].map((card, i) => (
           <div key={i} className="bg-white rounded-xl p-6 shadow-sm border border-gray-100 flex items-center justify-between">
@@ -711,17 +712,7 @@ export function LocationActivity() {
                 maxClusterRadius={50}
                 iconCreateFunction={(cluster: any) => {
                   const childMarkers = cluster.getAllChildMarkers() as L.Marker[];
-                  console.log(
-                    'CLUSTER CHILD MARKERS:',
-                    childMarkers.map((marker) => {
-                      const options = marker.options as LocationMarkerOptions;
 
-                      return {
-                        fulfillmentTotal: options.fulfillmentTotal,
-                        fulfillmentCount: options.fulfillmentCount,
-                      };
-                    })
-                  );
 
                   // Calculate average fulfilment across all underlying listings.
                   const totals = childMarkers.reduce(
@@ -733,17 +724,19 @@ export function LocationActivity() {
                           acc.fulfillmentTotal + (options.fulfillmentTotal ?? 0),
                         fulfillmentCount:
                           acc.fulfillmentCount + (options.fulfillmentCount ?? 0),
+                        listingCount: acc.listingCount + (options.listingCount ?? 1),
                       };
                     },
                     {
                       fulfillmentTotal: 0,
                       fulfillmentCount: 0,
+                      listingCount: 0,
                     }
                   );
 
                   const averageFulfillment =
                     totals.fulfillmentCount > 0
-                      ? totals.fulfillmentTotal / totals.fulfillmentCount
+                      ? 100 * totals.fulfillmentTotal / totals.fulfillmentCount
                       : 0;
 
                   // Determine cluster colour.
@@ -755,7 +748,7 @@ export function LocationActivity() {
                         : 'marker-cluster-fulfillment-red';
 
                   return L.divIcon({
-                    html: `<div><span>${cluster.getChildCount()}</span></div>`,
+                    html: `<div><span>${totals.listingCount}</span></div>`,
                     className: `marker-cluster ${clusterClass}`,
                     iconSize: new L.Point(40, 40),
                   });
@@ -764,30 +757,20 @@ export function LocationActivity() {
                 {visibleLocationGroups.map((group) => {
                   // Calculate the total fulfilment rate for this location.
                   const fulfillmentTotal = group.listings.reduce(
-                    (total, listing) => total + listing.fulfillment_rate,
+                    (total, listing) => total + Number(listing.pax_collected || 0),
                     0
                   );
 
-                  const fulfillmentCount = group.listings.length;
+                  const fulfillmentCount = group.listings.reduce((total, listing) => total + Number(listing.pax_total || 0), 0);
 
                   const averageFulfillment =
                     fulfillmentCount > 0
-                      ? fulfillmentTotal / fulfillmentCount
+                      ? 100 * fulfillmentTotal / fulfillmentCount
                       : 0;
 
                   const markerColor = getMarkerColor(averageFulfillment);
 
-                  console.log('LOCATION GROUP:', {
-                    listings: group.listings.map((listing) => ({
-                      event: listing.event_name,
-                      fulfillmentRate: listing.fulfillment_rate,
-                      type: typeof listing.fulfillment_rate,
-                    })),
-                    fulfillmentTotal,
-                    fulfillmentCount,
-                    averageFulfillment,
-                    markerColor,
-                  });
+
 
                   const isSelected =
                     group.key === selectedLocationKey;
@@ -809,6 +792,7 @@ export function LocationActivity() {
                           // Store the underlying listing totals for cluster calculations.
                           options.fulfillmentTotal = fulfillmentTotal;
                           options.fulfillmentCount = fulfillmentCount;
+                          options.listingCount = group.listings.length;
                         }
                       }}
                       eventHandlers={{
