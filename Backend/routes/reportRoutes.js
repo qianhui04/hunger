@@ -153,6 +153,8 @@ router.get('/reports/history', async (req, res) => {
                 end_date,
                 format,
                 generated_by,
+                generated_by_name,
+                generated_by_email,
                 generated_at
             `)
             .gte('generated_at', cutoff)
