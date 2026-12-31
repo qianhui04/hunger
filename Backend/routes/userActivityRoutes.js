@@ -1,5 +1,6 @@
 const express = require('express');
 const router = express.Router();
+const verifyApprovedAdmin = require('../middleware/verifyApprovedAdmin');
 const userActivityController = require('../controllers/userActivityController');
 
 /**
@@ -16,7 +17,7 @@ const userActivityController = require('../controllers/userActivityController');
  *       500:
  *         description: Failed to retrieve user activity
  */
-router.get('/user-activity', userActivityController.getUserActivity);
+router.get('/user-activity', verifyApprovedAdmin, userActivityController.getUserActivity);
 
 /**
  * @swagger
@@ -41,7 +42,7 @@ router.get('/user-activity', userActivityController.getUserActivity);
  *       500:
  *         description: Failed to retrieve user activity details
  */
-router.get('/user-activity/:userId', userActivityController.getUserActivityDetails);
+router.get('/user-activity/:userId', verifyApprovedAdmin, userActivityController.getUserActivityDetails);
 
 /**
  * @swagger
@@ -72,6 +73,6 @@ router.get('/user-activity/:userId', userActivityController.getUserActivityDetai
  *       500:
  *         description: Failed to update user restriction status
  */
-router.patch('/restrict-user', userActivityController.handleRestriction);
+router.patch('/restrict-user', verifyApprovedAdmin, userActivityController.handleRestriction);
 
 module.exports = router;

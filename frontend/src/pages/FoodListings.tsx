@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useState, useEffect } from 'react';
 import { Search, Filter, Trash2, Eye, AlertCircle, Lock } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
@@ -33,7 +34,7 @@ export function FoodListings() {
       setErrorMessage(null);
 
       try {
-        const response = await fetch(`${API_BASE_URL}/api/food-listings`);
+        const response = await authFetch(`${API_BASE_URL}/api/food-listings`);
         const data = await response.json();
 
         if (!response.ok) {
@@ -69,7 +70,7 @@ export function FoodListings() {
     }
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/food-listings/${id}`,
         { method: 'DELETE' }
       );
@@ -138,7 +139,7 @@ export function FoodListings() {
     }
 
     try {
-      const response = await fetch(
+      const response = await authFetch(
         `${API_BASE_URL}/api/food-listings/${id}/status`,
         {
           method: 'PATCH',

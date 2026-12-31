@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useState, useEffect } from 'react';
 import { Trophy, TrendingUp, Ban, User, Search } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
@@ -60,7 +61,7 @@ export function UserActivity() {
     setError(null);
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/user-activity`);
+      const response = await authFetch(`${API_BASE_URL}/api/user-activity`);
 
       if (!response.ok) {
         throw new Error('Failed to load user activity.');
@@ -220,7 +221,7 @@ export function UserActivity() {
     }
 
     try {
-      const response = await fetch(`${API_BASE_URL}/api/restrict-user`, {
+      const response = await authFetch(`${API_BASE_URL}/api/restrict-user`, {
         method: "PATCH",
         headers: {
           "Content-Type": 'application/json',

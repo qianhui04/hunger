@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useState, useEffect, useRef } from 'react';
 import { StatCard } from '../components/StatCard';
 import { Package, Users, TrendingUp, Calendar, AlertTriangle, RefreshCw, User, Clock, ChevronLeft, ChevronRight } from 'lucide-react';
@@ -374,7 +375,7 @@ export function Dashboard() {
         import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
       ).replace(/\/$/, '');
 
-      const response = await fetch(
+      const response = await authFetch(
         `${apiBaseUrl}/api/dashboard-metrics?weekDate=${selectedWeekDate}`
       );
       if (!response.ok) throw new Error('Dashboard data could not be loaded.');

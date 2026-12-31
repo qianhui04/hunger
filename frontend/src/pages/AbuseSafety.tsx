@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useState, useMemo, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import {
@@ -194,7 +195,7 @@ export function AbuseSafety() {
         setErrorMessage(null);
 
         try {
-            const response = await fetch(`${apiBaseUrl}/api/tickets`);
+            const response = await authFetch(`${apiBaseUrl}/api/tickets`);
             const result = await response.json();
 
             if (!response.ok) {
@@ -237,7 +238,7 @@ export function AbuseSafety() {
             requestInProgress = true;
 
             try {
-                const response = await fetch(`${apiBaseUrl}/api/tickets`);
+                const response = await authFetch(`${apiBaseUrl}/api/tickets`);
 
                 if (!response.ok) return;
 
@@ -431,7 +432,7 @@ export function AbuseSafety() {
         setErrorMessage(null);
 
         try {
-            const response = await fetch(`${apiBaseUrl}/api/tickets/statistics`);
+            const response = await authFetch(`${apiBaseUrl}/api/tickets/statistics`);
             const result = await response.json();
 
             if (!response.ok) {
@@ -459,7 +460,7 @@ export function AbuseSafety() {
             setIsResolvingTicket(true);
             setErrorMessage(null);
 
-            const response = await fetch(`${apiBaseUrl}/api/tickets/${ticketId}/status`, {
+            const response = await authFetch(`${apiBaseUrl}/api/tickets/${ticketId}/status`, {
                 method: 'PUT',
                 headers: {
                     'Content-Type': 'application/json'

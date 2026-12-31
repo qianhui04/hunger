@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import {
@@ -94,7 +95,7 @@ export function FoodListingDetails() {
             try {
                 const startTime = performance.now();
 
-                const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}`);
+                const response = await authFetch(`${API_BASE_URL}/api/food-listings/${id}`);
 
                 const result = await response.json();
 
@@ -136,7 +137,7 @@ export function FoodListingDetails() {
         setClosing(true);
 
         try {
-            const response = await fetch(`${API_BASE_URL}/api/food-listings/${id}/status`, {
+            const response = await authFetch(`${API_BASE_URL}/api/food-listings/${id}/status`, {
                 method: 'PATCH',
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ status: 'not_available' }),
@@ -171,7 +172,7 @@ export function FoodListingDetails() {
         setSuspending(true);
 
         try {
-            const response = await fetch(
+            const response = await authFetch(
                 `${API_BASE_URL}/api/food-listings/${id}/suspend`,
                 {
                     method: 'PATCH',

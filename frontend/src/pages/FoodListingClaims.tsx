@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 import {
@@ -63,8 +64,8 @@ export function FoodListingClaims() {
                 setErrorMessage(null);
 
                 const [claimsResponse, listingResponse] = await Promise.all([
-                    fetch(`${API_BASE_URL}/api/food-listings/${id}/claims`),
-                    fetch(`${API_BASE_URL}/api/food-listings/${id}`),
+                    authFetch(`${API_BASE_URL}/api/food-listings/${id}/claims`),
+                    authFetch(`${API_BASE_URL}/api/food-listings/${id}`),
                 ]);
 
                 const claimsResult: ClaimsResponse =

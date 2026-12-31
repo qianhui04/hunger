@@ -1,3 +1,4 @@
+import { authFetch } from '../lib/authFetch';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
   MapPin, Users, Calendar, Search, AlertTriangle, CheckCircle,
@@ -279,7 +280,7 @@ export function LocationActivity() {
           import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
         ).replace(/\/$/, '');
 
-        const response = await fetch(`${apiBaseUrl}/api/locations/analytics`); if (!response.ok) throw new Error("API Channel error connection exception");
+        const response = await authFetch(`${apiBaseUrl}/api/locations/analytics`); if (!response.ok) throw new Error("API Channel error connection exception");
 
         const payload = await response.json();
         setLocationData(payload.locations);
