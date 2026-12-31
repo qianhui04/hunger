@@ -1,8 +1,8 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { authFetch } from '../lib/authFetch';
 import { useState, useEffect } from 'react';
 import { Trophy, TrendingUp, Ban, User, Search } from 'lucide-react';
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
-import { supabase } from '../lib/supabaseClient';
 import { useNavigate } from 'react-router-dom';
 import Pagination from '../components/Pagination';
 
@@ -56,8 +56,8 @@ export function UserActivity() {
   const pageSize = 10;
   const navigate = useNavigate();
 
-  const fetchUserActivity = async () => {
-    setLoading(true);
+  const fetchUserActivity = async (background = false) => {
+    if (!background) setLoading(true);
     setError(null);
 
     try {
@@ -69,7 +69,7 @@ export function UserActivity() {
 
       const data: UserActivityResponse = await response.json();
 
-      console.log('USER ACTIVITY DATA:', data);
+
 
       setUsers(data.users || []);
 
@@ -87,7 +87,7 @@ export function UserActivity() {
 
     } catch (err) {
       console.error('Frontend Sync Fetch Error:', err);
-      setError('Failed to load user activity. Please refresh the page and try again.');
+      if (!background) setError('Failed to load user activity. Please refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -96,38 +96,7 @@ export function UserActivity() {
   useEffect(() => {
     fetchUserActivity();
 
-    const channel = supabase
-      .channel('user-activity-realtime')
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'food_listings',
-        },
-        () => {
-          console.log('✅ REALTIME EVENT RECEIVED: food_listings');
-          fetchUserActivity();
-        }
-      )
-      .on(
-        'postgres_changes',
-        {
-          event: '*',
-          schema: 'public',
-          table: 'claims'
-        },
-        () => {
-          fetchUserActivity();
-        }
-      )
-      .subscribe((status) => {
-        console.log('Realtime subscription status:', status);
-      });
-
-    return () => {
-      supabase.removeChannel(channel);
-    };
+    return subscribeMonitoring(["food_listings","claims","users"], () => fetchUserActivity(true));
   }, []);
 
   const filteredUsers = users.filter((user) => {

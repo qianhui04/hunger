@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
 import { useState, useEffect, useRef } from 'react';
@@ -370,7 +371,7 @@ export function Dashboard() {
     }
   }, [showExpiringListings]);
 
-  const fetchDashboardMetrics = async () => {
+  const fetchDashboardMetrics = async (background = false) => {
     setError(null);
     try {
       const apiBaseUrl = (
@@ -390,7 +391,7 @@ export function Dashboard() {
       setExpiringSoonListings(data.stats.expiring_soon_listings ?? []);
     } catch (err: any) {
       console.error('Error loading dashboard:', err);
-      setError('Failed to load dashboard information. Please refresh the page and try again.');
+      if (!background) setError('Failed to load dashboard information. Please refresh the page and try again.');
     } finally {
       setLoading(false);
     }
@@ -398,6 +399,7 @@ export function Dashboard() {
 
   useEffect(() => {
     fetchDashboardMetrics();
+    return subscribeMonitoring(["food_listings","claims","users"], () => fetchDashboardMetrics(true));
   }, [location.key, selectedWeekDate]);
 
   const sortedLocationActivity = [...chartData.locationActivity].sort(
@@ -440,7 +442,7 @@ export function Dashboard() {
               </div>
             </div>
             <button
-              onClick={fetchDashboardMetrics}
+              onClick={() => fetchDashboardMetrics()}
               className="flex items-center justify-center gap-2 bg-white text-red-700 px-3 py-1.5 rounded-md border border-red-200 text-xs sm:text-sm font-medium hover:bg-red-100 transition-colors w-full sm:w-auto"
             >
               <RefreshCw size={14} />

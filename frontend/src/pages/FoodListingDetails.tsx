@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { authFetch } from '../lib/authFetch';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams, useLocation } from 'react-router-dom';
@@ -83,14 +84,14 @@ export function FoodListingDetails() {
     const backPath = location.state?.from || '/food-listings';
 
     useEffect(() => {
-        async function fetchListings() {
+        async function fetchListings(background = false) {
             if (!id) {
-                setErrorMessage('This food listing could not be identified. Return to the listings page and try again.');
+                if (!background) setErrorMessage('This food listing could not be identified. Return to the listings page and try again.');
                 setLoading(false);
                 return;
             }
 
-            setLoading(true);
+            if (!background) setLoading(true);
             setErrorMessage(null);
 
             try {
@@ -105,7 +106,7 @@ export function FoodListingDetails() {
                 }
 
                 if (!result) {
-                    setErrorMessage('This food listing could not be found. It may have been deleted.');
+                    if (!background) setErrorMessage('This food listing could not be found. It may have been deleted.');
                     return;
                 }
 
@@ -113,12 +114,13 @@ export function FoodListingDetails() {
                 setLoading(false);
 
             } catch (error: any) {
-                setErrorMessage(error.message);
+                if (!background) setErrorMessage(error.message);
             } finally {
                 setLoading(false);
             }
         };
         fetchListings();
+    return subscribeMonitoring(["food_listings","users"], () => fetchListings(true));
 
     }, [id]);
 

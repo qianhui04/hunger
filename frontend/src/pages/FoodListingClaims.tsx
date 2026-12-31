@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import Pagination from '../components/Pagination';
 import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
@@ -55,15 +56,15 @@ export function FoodListingClaims() {
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
     useEffect(() => {
-        async function fetchData() {
+        async function fetchData(background = false) {
             if (!id) {
-                setErrorMessage('Food listing ID is missing.');
+                if (!background) setErrorMessage('Food listing ID is missing.');
                 setLoading(false);
                 return;
             }
 
             try {
-                setLoading(true);
+                if (!background) setLoading(true);
                 setErrorMessage(null);
 
                 const [claimsResponse, listingResponse] = await Promise.all([
@@ -88,13 +89,14 @@ export function FoodListingClaims() {
                 setListing(listingResult);
 
             } catch (error: any) {
-                setErrorMessage(error.message || 'Failed to load the listing claims. Please try again.');
+                if (!background) setErrorMessage(error.message || 'Failed to load the listing claims. Please try again.');
             } finally {
                 setLoading(false);
             }
         }
 
         fetchData();
+    return subscribeMonitoring(["claims","food_listings"], () => fetchData(true));
     }, [id]);
 
     if (loading) {

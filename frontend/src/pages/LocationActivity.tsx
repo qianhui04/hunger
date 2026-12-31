@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import Pagination from '../components/Pagination';
 import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
@@ -276,9 +277,9 @@ export function LocationActivity() {
 
   // Unified Server-Side Data Synchronizer
   useEffect(() => {
-    async function fetchBackendAnalytics() {
+    async function fetchBackendAnalytics(background = false) {
       try {
-        setIsLoadingData(true);
+        if (!background) setIsLoadingData(true);
         const apiBaseUrl = (
           import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
         ).replace(/\/$/, '');
@@ -295,18 +296,15 @@ export function LocationActivity() {
         });
       } catch (err) {
         console.error("Error connecting with backend runtime cluster engine:", err);
-        setLocationData([]);
+        if (!background) setLocationData([]);
       } finally {
         setIsLoadingData(false);
       }
     }
 
-    const debounceTimer = setTimeout(() => {
-      fetchBackendAnalytics();
-    }, 300);
-
-    return () => clearTimeout(debounceTimer);
-  }, [searchTerm]);
+    fetchBackendAnalytics();
+    return subscribeMonitoring(["food_listings","claims"], () => fetchBackendAnalytics(true));
+  }, []);
 
   const filteredLocations = locationData.filter((loc) => {
     // 1. Filter by fulfillment rate

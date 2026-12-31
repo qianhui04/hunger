@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { authFetch } from '../lib/authFetch';
 import { useState, useEffect } from 'react';
 import { Search, Filter, Trash2, Eye, AlertCircle, Lock } from 'lucide-react';
@@ -29,8 +30,8 @@ export function FoodListings() {
   const pageSize = 10;
 
   useEffect(() => {
-    const fetchListings = async () => {
-      setLoading(true);
+    const fetchListings = async (background = false) => {
+      if (!background) setLoading(true);
       setErrorMessage(null);
 
       try {
@@ -52,7 +53,7 @@ export function FoodListings() {
           ? error.message
           : 'Unable to retrieve food listings.';
 
-        setErrorMessage(message);
+        if (!background) setErrorMessage(message);
 
       } finally {
         setLoading(false);
@@ -60,6 +61,7 @@ export function FoodListings() {
     };
 
     fetchListings();
+    return subscribeMonitoring(["food_listings","users"], () => fetchListings(true));
   }, []);
 
   const handleRemoveListing = async (id: string) => {
