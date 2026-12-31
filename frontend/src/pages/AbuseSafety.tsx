@@ -149,7 +149,7 @@ export function AbuseSafety() {
     useEffect(() => {
         const resize = () => {
             const top = workspaceRef.current?.getBoundingClientRect().top;
-            if (top !== undefined) setPanelHeight(Math.max(340, Math.floor(window.innerHeight - top - 24)));
+            if (top !== undefined) setPanelHeight(Math.max(600, Math.floor(window.innerHeight - top - 32)));
         };
         resize();
         window.addEventListener('resize', resize);
@@ -704,7 +704,7 @@ export function AbuseSafety() {
     };
 
     return (
-        <div className="space-y-4">
+        <div className="space-y-6">
 
             {/* Module Title Section */}
             <div>
@@ -714,71 +714,37 @@ export function AbuseSafety() {
 
             {/* Overview Statistics */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-
-                {/* Total Tickets */}
-                <div className="bg-white rounded-xl p-3 border border-gray-200 shadow-sm">
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-gray-500">
-                            Total Tickets
-                        </p>
-                        <MessageSquare size={20} className="text-gray-400" />
+                <div className="bg-white rounded-xl px-4 py-3 border border-gray-200 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium text-gray-500 flex items-center gap-2"><MessageSquare size={16} />Total Tickets</p>
+                        <p className="text-xs text-gray-400 mt-1">All aggregated abuse tickets</p>
                     </div>
-
-                    <p className="text-2xl font-semibold text-gray-900 mt-1">
-                        {ticketStatistics.totalTickets}
-                    </p>
-
-                    <p className="text-xs text-gray-400 mt-1">
-                        All aggregated abuse tickets
-                    </p>
+                    <p className="text-3xl font-semibold text-gray-900 shrink-0">{ticketStatistics.totalTickets}</p>
                 </div>
-
-                {/* Unresolved Tickets */}
-                <div className="bg-white rounded-xl p-3 border border-amber-200 shadow-sm">
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-amber-700">
-                            Unresolved Tickets
-                        </p>
-                        <AlertTriangle size={20} className="text-amber-500" />
+                <div className="bg-white rounded-xl px-4 py-3 border border-amber-200 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium text-amber-700 flex items-center gap-2"><AlertTriangle size={16} />Unresolved Tickets</p>
+                        <p className="text-xs text-gray-400 mt-1">Waiting for admin review</p>
                     </div>
-
-                    <p className="text-2xl font-semibold text-amber-700 mt-1">
-                        {ticketStatistics.unresolvedTickets}
-                    </p>
-
-                    <p className="text-xs text-gray-400 mt-1">
-                        Waiting for admin review
-                    </p>
+                    <p className="text-3xl font-semibold text-amber-700 shrink-0">{ticketStatistics.unresolvedTickets}</p>
                 </div>
-
-                {/* Resolved Tickets */}
-                <div className="bg-white rounded-xl p-3 border border-green-200 shadow-sm">
-                    <div className="flex items-center justify-between">
-                        <p className="text-sm font-medium text-green-700">
-                            Resolved Tickets
-                        </p>
-                        <Eye size={20} className="text-green-600" />
+                <div className="bg-white rounded-xl px-4 py-3 border border-green-200 shadow-sm flex items-center justify-between gap-3">
+                    <div className="min-w-0">
+                        <p className="text-sm font-medium text-green-700 flex items-center gap-2"><Eye size={16} />Resolved Tickets</p>
+                        <p className="text-xs text-gray-400 mt-1">Tickets reviewed and resolved</p>
                     </div>
-
-                    <p className="text-2xl font-semibold text-green-700 mt-1">
-                        {ticketStatistics.resolvedTickets}
-                    </p>
-
-                    <p className="text-xs text-gray-400 mt-1">
-                        Tickets reviewed and resolved
-                    </p>
+                    <p className="text-3xl font-semibold text-green-700 shrink-0">{ticketStatistics.resolvedTickets}</p>
                 </div>
-
             </div>
 
             {/* Primary Workspace Dual Columns Split (FR: Review Submitted Abuse Reports View) */}
-            <div ref={workspaceRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start" style={{ "--ticket-panel-height": `${panelHeight}px` } as import('react').CSSProperties}>
+            <div ref={workspaceRef} className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start" style={{ "--ticket-panel-height": `${panelHeight}px` } as import('react').CSSProperties}>
 
                 {/* Left Pane: Ticket Queue */}
                 <div className="lg:col-span-5 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-[600px] lg:h-[var(--ticket-panel-height)]">
 
                     {/* Header */}
-                    <div className="p-5 border-b border-gray-100 space-y-4">
+                    <div className="px-5 py-3 border-b border-gray-100 space-y-2 shrink-0">
                         <div>
                             <h2 className="text-lg font-semibold text-gray-900">
                                 Ticket Queue
@@ -799,7 +765,7 @@ export function AbuseSafety() {
                                 placeholder="Search user, listing, food type, location or report..."
                                 value={searchTerm}
                                 onChange={(e) => setSearchTerm(e.target.value)}
-                                className="w-full text-sm pl-10 pr-4 py-3 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white"
+                                className="w-full text-sm pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-[#2E7D32] bg-white"
                             />
                         </div>
 
@@ -809,7 +775,7 @@ export function AbuseSafety() {
                                 <button
                                     key={status}
                                     onClick={() => setStatusFilter(status)}
-                                    className={`px-3 py-2 rounded-lg text-sm font-medium transition-all ${statusFilter === status
+                                    className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all ${statusFilter === status
                                         ? 'bg-[#2E7D32] text-white'
                                         : 'bg-gray-50 text-gray-600 border border-gray-200 hover:bg-gray-100'
                                         }`}
@@ -981,7 +947,7 @@ export function AbuseSafety() {
                             </div>
                         )}
                     </div>
-<div className="px-3 py-3"><Pagination currentPage={queuePage.page} totalItems={queuePage.total} pageSize={10} onPageChange={queuePage.setPage} itemLabel="tickets" /></div>
+<div className="shrink-0 border-t border-gray-100 bg-white px-3 py-3"><Pagination currentPage={queuePage.page} totalItems={queuePage.total} pageSize={10} onPageChange={queuePage.setPage} itemLabel="tickets" /></div>
                 </div>
 
                 {/* Right Panel: Compact Incident Review Workspace */}
