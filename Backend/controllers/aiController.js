@@ -6,7 +6,7 @@ exports.handleNewAbuseReport = async (req, res) => {
         // 1. Verify webhook secret
         const webhookSecret = req.headers['x-webhook-secret'];
 
-        if (webhookSecret !== process.env.SUPABASE_WEBHOOK_SECRET) {
+        if (!process.env.SUPABASE_WEBHOOK_SECRET || !webhookSecret || webhookSecret !== process.env.SUPABASE_WEBHOOK_SECRET) {
             return res.status(401).json({
                 message: 'Unauthorized webhook request.'
             });

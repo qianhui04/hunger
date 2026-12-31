@@ -125,7 +125,7 @@ assigned confidence level, not how the level was mathematically
 calculated.
 
 Never describe the threshold, calculation formula, score ranges,
-or classification process in the explanation.git commit -m "refine abuse AI confidence explanation"
+or classification process in the explanation.
 
 BEHAVIOURAL TAG
 Choose exactly ONE concise tag that best describes the dominant pattern:
@@ -343,10 +343,7 @@ const callClaudeWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
                 .trim();
 
             // 4. Debug actual Claude response
-            console.log('[Claude] Stop reason:', responseBody.stop_reason);
-            console.log('[Claude] Output tokens:', responseBody.usage?.output_tokens);
-            console.log('[Claude] Content types:', responseBody.content?.map(block => block.type));
-            console.log('[Claude] Full Response:', text);
+            if (responseBody.stop_reason !== 'end_turn') console.warn('[Claude] Unexpected stop reason:', responseBody.stop_reason);
 
             // 5. Check completion status before JSON parsing
             if (responseBody.stop_reason === 'max_tokens') {
@@ -388,7 +385,7 @@ const callGeminiWithRetry = async (systemPrompt, userPrompt, maxRetries = MAX_RE
         throw error;
     }
 
-    const gemini = new GoogleGenAI({ apiKey });
+    const gemini = new GoogleGenAI({ apiKey, httpOptions: { timeout: REQUEST_TIMEOUT_MS } });
     const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 
     for (let attempt = 1; attempt <= maxRetries; attempt++) {
@@ -496,9 +493,7 @@ const generateAssessmentWithFallback = async (systemPrompt, userPrompt) => {
                 message: error.message
             });
 
-            console.error(
-                `[AI] ${provider.name} analysis failed: ${error.message}`
-            );
+            console.error(`[AI] ${provider.name} analysis failed:`, error.status || error.code || error.name);
 
             if (provider.name === 'Claude') {
                 console.warn('[AI] Switching to Gemini 3.8 Flash backup...');
@@ -651,6 +646,15 @@ class AIService {
             // Get the current administrator-configured AI settings.
             const aiConfig = await AbuseAIConfigModel.getConfig();
 
+            const keys = ['report_frequency_weight','report_consistency_weight','food_safety_weight','evidence_strength_weight'];
+            const validNumber = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
+            if (!aiConfig || !keys.every(key => validNumber(aiConfig[key])) ||
+                Math.abs(keys.reduce((sum,key)=>sum+Number(aiConfig[key]),0)-100)>0.000001 ||
+                !validNumber(aiConfig.confidence_threshold)) {
+                const error = new Error('Invalid AI configuration: weights must total 100 and scores must be within 0–100.');
+                error.code = 'AI_CONFIGURATION_ERROR';
+                throw error;
+            }
             const confidenceThreshold = Number(aiConfig.confidence_threshold);
 
             const userPrompt = `Assess the following Abuse Safety master ticket using the system instructions.
@@ -673,6 +677,7 @@ class AIService {
                 userPrompt
             );
 
+            result.reportFrequencyScore = Math.min(reports.length * 20, 100);
             const validReportText = reports.flatMap(report => [
                 ...(Array.isArray(report.reasons) ? report.reasons : []),
                 report.notes || ''
@@ -680,7 +685,7 @@ class AIService {
 
             // Prevent the model from introducing fabricated highlighted text.
             result.flaggedSnippets = result.flaggedSnippets.filter(snippet =>
-                validReportText.some(reportText => reportText.includes(snippet))
+                snippet.trim().length > 0 && validReportText.some(reportText => typeof reportText === 'string' && reportText.includes(snippet))
             );
 
             const confidenceScore = result.confidenceScore;
