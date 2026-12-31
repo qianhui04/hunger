@@ -323,7 +323,7 @@ export function AIConfiguration() {
 
                 <input
                     type="range"
-                    min="0"
+                    min="46"
                     max="100"
                     step="1"
                     value={aiConfig.confidence_threshold}
@@ -340,13 +340,12 @@ export function AIConfiguration() {
                 />
 
                 <div className="mt-2 flex justify-between text-xs text-gray-400">
-                    <span>0% · More lenient</span>
+                    <span>46% · More lenient</span>
                     <span>100% · More strict</span>
                 </div>
 
                 <p className="mt-3 text-xs text-gray-500">
-                    Assessments meeting or exceeding this threshold qualify
-                    for at least High Confidence.
+                    Low: below 45%. Moderate: 45% to below the selected threshold. High: at or above the selected threshold.
                 </p>
             </section>
 

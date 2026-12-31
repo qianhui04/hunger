@@ -80,10 +80,10 @@ class AbuseAIConfigController {
             }
 
             // Validate confidence threshold
-            if (confidence_threshold < 0 || confidence_threshold > 100) {
+            if (confidence_threshold < 46 || confidence_threshold > 100) {
                 return res.status(400).json({
                     success: false,
-                    message: 'Confidence threshold must be between 0 and 100.'
+                    message: 'Confidence threshold must be between 46 and 100.'
                 });
             }
 

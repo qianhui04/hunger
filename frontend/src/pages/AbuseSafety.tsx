@@ -1257,20 +1257,16 @@ export function AbuseSafety() {
                                         </p>
 
                                         <span
-                                            className={`text-xs font-semibold px-2 py-1 rounded-full ${currentTicket.ai_confidence_level === 'Very High'
-                                                ? 'bg-emerald-100 text-emerald-800'
-                                                : currentTicket.ai_confidence_level === 'High'
-                                                    ? 'bg-green-50 text-green-700'
-                                                    : currentTicket.ai_confidence_level === 'Moderate'
-                                                        ? 'bg-blue-50 text-blue-700'
-                                                        : currentTicket.ai_confidence_level === 'Low'
-                                                            ? 'bg-amber-50 text-amber-700'
-                                                            : currentTicket.ai_confidence_level === 'Very Low'
-                                                                ? 'bg-red-50 text-red-700'
-                                                                : 'bg-gray-100 text-gray-500'
+                                            className={`text-xs font-semibold px-2 py-1 rounded-full ${currentTicket.ai_confidence_level === 'High' || currentTicket.ai_confidence_level === 'Very High'
+                                                ? 'bg-green-50 text-green-700'
+                                                : currentTicket.ai_confidence_level === 'Moderate'
+                                                    ? 'bg-amber-50 text-amber-700'
+                                                    : currentTicket.ai_confidence_level === 'Low' || currentTicket.ai_confidence_level === 'Very Low'
+                                                        ? 'bg-red-50 text-red-700'
+                                                        : 'bg-gray-100 text-gray-500'
                                                 }`}
                                         >
-                                            {currentTicket.ai_confidence_level || 'Not Available'}
+                                            {currentTicket.ai_confidence_level === 'Very High' ? 'High' : currentTicket.ai_confidence_level === 'Very Low' ? 'Low' : currentTicket.ai_confidence_level || 'Not Available'}
                                         </span>
                                     </div>
 

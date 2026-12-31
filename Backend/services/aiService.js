@@ -623,7 +623,7 @@ class AIService {
             const validNumber = value => value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value)) && Number(value) >= 0 && Number(value) <= 100;
             if (!aiConfig || !keys.every(key => validNumber(aiConfig[key])) ||
                 Math.abs(keys.reduce((sum,key)=>sum+Number(aiConfig[key]),0)-100)>0.000001 ||
-                !validNumber(aiConfig.confidence_threshold)) {
+                !validNumber(aiConfig.confidence_threshold) || Number(aiConfig.confidence_threshold) < 46) {
                 const error = new Error('Invalid AI configuration: weights must total 100 and scores must be within 0–100.');
                 error.code = 'AI_CONFIGURATION_ERROR';
                 throw error;
@@ -663,20 +663,7 @@ class AIService {
             const confidenceScore = result.confidenceScore;
             const threshold = confidenceThreshold;
 
-            const lowerRange = threshold / 3;
-            const upperRange = (threshold + 100) / 2;
-
-            if (confidenceScore < lowerRange) {
-                result.confidenceLevel = 'Very Low';
-            } else if (confidenceScore < lowerRange * 2) {
-                result.confidenceLevel = 'Low';
-            } else if (confidenceScore < threshold) {
-                result.confidenceLevel = 'Moderate';
-            } else if (confidenceScore < upperRange) {
-                result.confidenceLevel = 'High';
-            } else {
-                result.confidenceLevel = 'Very High';
-            }
+            result.confidenceLevel = confidenceScore < 45 ? 'Low' : confidenceScore < threshold ? 'Moderate' : 'High';
 
             const weightedSeverityScore = (
                 result.reportFrequencyScore * Number(aiConfig.report_frequency_weight) +
