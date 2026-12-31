@@ -41,6 +41,7 @@ exports.handleNewAbuseReport = async (req, res) => {
         });
 
     } catch (error) {
+        if (error.code === 'ANALYSIS_BUSY') return res.status(200).json({ message: 'Analysis skipped: already running or unavailable.' });
         console.error('AI Analysis Error:', error.message);
 
         return res.status(500).json({
@@ -72,7 +73,7 @@ exports.handleManualAnalysis = async (req, res) => {
             });
         }
 
-        const result = await AIService.analyzeMasterTicket(ticketId);
+        const result = await AIService.analyzeMasterTicket(ticketId, { manual: true });
 
         return res.status(200).json({
             success: true,
@@ -84,6 +85,7 @@ exports.handleManualAnalysis = async (req, res) => {
     } catch (error) {
         console.error('Manual AI Analysis Error:', error);
 
+        if (error.code === 'ANALYSIS_BUSY') return res.status(409).json({success:false,code:'ANALYSIS_BUSY',message:'Analysis already running or ticket unavailable. Please try again later.'});
         const errorMessage = error.message || '';
         const upstreamStatus = Number(error.status || error.code);
 

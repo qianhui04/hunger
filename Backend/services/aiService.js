@@ -1,3 +1,4 @@
+const { randomUUID } = require('node:crypto');
 const { GoogleGenAI } = require('@google/genai');
 const AIModel = require('../models/aiModel');
 const AbuseAIConfigModel = require('../models/abuseAIConfigModel');
@@ -570,8 +571,10 @@ const validateAIAnalysis = (result) => {
 
 // Analyse all reports under one Master Ticket using Claude.
 class AIService {
-    static async analyzeMasterTicket(ticketId) {
+    static async analyzeMasterTicket(ticketId, { manual = false } = {}) {
         let expectedReportCount = null;
+        const token = randomUUID();
+        let acquired = false;
 
         try {
             const ticket = await AIModel.getMasterTicketById(ticketId);
@@ -582,14 +585,13 @@ class AIService {
 
             expectedReportCount = ticket.report_count;
 
-            const started = await AIModel.updateAIAnalysisStatus(
-                ticketId,
-                expectedReportCount,
-                'processing'
-            );
+            const started = await AIModel.acquireAnalysis(ticketId, expectedReportCount, token, manual);
+            acquired = started;
 
             if (!started) {
-                throw new Error('New reports arrived. Please analyse the latest version.');
+                const error = new Error('Analysis already running or ticket version unavailable.');
+                error.code = 'ANALYSIS_BUSY';
+                throw error;
             }
 
             const reports = await AIModel.getReportsByMasterTicketId(ticketId);
@@ -598,6 +600,7 @@ class AIService {
                 throw new Error('No reports found for this Master Ticket.');
             }
 
+            if (reports.length !== expectedReportCount) throw new Error('New reports arrived. Please analyse the latest version.');
             const listing = await AIModel.getListingById(ticket.target_object_id);
 
             if (!listing) {
@@ -718,7 +721,7 @@ class AIService {
             const saved = await AIModel.saveAIAnalysis(
                 ticketId,
                 expectedReportCount,
-                result
+                result, token
             );
 
             if (!saved) {
@@ -730,12 +733,12 @@ class AIService {
             return result;
 
         } catch (error) {
-            if (expectedReportCount !== null) {
+            if (acquired && expectedReportCount !== null) {
                 await AIModel.updateAIAnalysisStatus(
                     ticketId,
                     expectedReportCount,
                     'failed',
-                    error.message
+                    error.message, token
                 );
             }
 
