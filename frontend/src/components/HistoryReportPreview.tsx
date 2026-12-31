@@ -111,6 +111,9 @@ const HistoryReportPreview = ({
             <MetricCard label="Registered Users" value={reportData.totalRegisteredUsers} />
             <MetricCard label="Active Users" value={reportData.totalActiveUsers} />
             <MetricCard label="Providers" value={reportData.totalProviders} />
+            {reportData.totalReceivers != null && <MetricCard label="Receivers" value={reportData.totalReceivers} />}
+            {reportData.activeProviders != null && <MetricCard label="Active Providers" value={reportData.activeProviders} />}
+            {reportData.activeReceivers != null && <MetricCard label="Active Receivers" value={reportData.activeReceivers} />}
             <MetricCard label="Successful Claims" value={reportData.totalSuccessfulClaims} />
             <MetricCard label="Users Successfully Claimed" value={reportData.totalUsersSuccessfullyClaimed} />
             <MetricCard label="Cancelled Claims" value={reportData.totalCancelledClaims} />
@@ -213,6 +216,11 @@ const HistoryReportPreview = ({
             {reportType === 'location-activity' && renderLocationActivity()}
             {reportType === 'waste-reduction' && renderWasteReduction()}
 
+            {Array.isArray(reportData.keyFindingsAndRecommendations) && <Section title="Key Findings & Recommendations">
+                <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="font-semibold">{item.finding}</p><p>Recommendation: {item.recommendation}</p><p>Expected impact: {item.expected_impact}</p></div>)}</div>
+                <p className="mt-4 text-sm font-medium">Conclusion: {reportData.conclusion}</p>
+                <p className="mt-2 text-xs text-gray-500">{reportData.dataLimitations}</p>
+            </Section>}
             {![
                 'summary',
                 'food-listings',

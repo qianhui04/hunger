@@ -19,7 +19,7 @@ class ReportModel {
         // 2. Get food listings created within the selected date range.
         const { data: listings, error: listingsError } = await supabase
             .from('food_listings')
-            .select('id, pax_total, pax_remaining, status, pickup_end')
+            .select('id, pax_total, pax_remaining, status, pickup_end, created_at')
             .gte('created_at', start)
             .lt('created_at', end);
 
@@ -34,6 +34,7 @@ class ReportModel {
         // The previous implementation made separate sequential requests
         // for completed and cancelled claims.
         let successfulClaimsCount = 0;
+        const collectedByListing = new Map();
         const cancelledListingIds = new Set();
 
         if (listingIds.length > 0) {
@@ -50,6 +51,7 @@ class ReportModel {
             (claimRows || []).forEach(claim => {
                 if (claim.status === 'completed' && claim.checked_in === true) {
                     successfulClaimsCount += 1;
+                    collectedByListing.set(claim.listing_id, (collectedByListing.get(claim.listing_id) || 0) + 1);
                 }
 
                 if (claim.status === 'cancelled') {
@@ -102,10 +104,24 @@ class ReportModel {
             ...expiredListingIds
         ]).size;
 
+        const totalFoodOffered = listingRows.reduce((sum, row) => sum + Number(row.pax_total || 0), 0);
+        const weeks = new Map();
+        for (const row of listingRows) {
+            const day = new Date(new Date(row.created_at).getTime() + 8 * 3600000);
+            day.setUTCDate(day.getUTCDate() - day.getUTCDay());
+            const key = day.toISOString().slice(0,10);
+            const week = weeks.get(key) || { week_start: key, offered: 0, collected: 0 };
+            week.offered += Number(row.pax_total || 0);
+            week.collected += collectedByListing.get(row.id) || 0;
+            weeks.set(key, week);
+        }
         // 12. Return the summary report data.
         return {
             data_coverage: totalFoodListings,
             totalFoodListings,
+            totalFoodOffered,
+            fulfilmentRate: totalFoodOffered ? Number((successfulClaimsCount / totalFoodOffered * 100).toFixed(2)) : null,
+            weeklyDistribution: [...weeks.values()].sort((a,b) => a.week_start.localeCompare(b.week_start)),
             completedListings,
             cancelledOrExpiredListings,
             totalPaxDistributed,
@@ -200,8 +216,8 @@ class ReportModel {
             })
             .eq('status', 'completed')
             .eq('checked_in', true)
-            .gte('claimed_at', start)
-            .lt('claimed_at', end);
+            .gte('checkin_at', start)
+            .lt('checkin_at', end);
 
         if (successfulClaimsError) throw successfulClaimsError;
 
@@ -316,7 +332,16 @@ class ReportModel {
         // 4. Count successfully collected portions.
         const listingIds = new Set(listingRows.map(row => row.id));
         const totalPaxSuccessfullyServed = claimRows.length;
-        const cohortCollected = claimRows.filter(row => listingIds.has(row.listing_id)).length;
+        let cohortCollected = 0;
+        const cohortIds = [...listingIds];
+        for (let i = 0; i < cohortIds.length; i += 100) {
+            const { count, error } = await supabase.from('claims')
+                .select('id', { count: 'exact', head: true })
+                .in('listing_id', cohortIds.slice(i, i + 100))
+                .eq('status', 'completed').eq('checked_in', true);
+            if (error) throw error;
+            cohortCollected += count || 0;
+        }
 
         // 5. Estimate food saved.
         const KG_PER_PORTION = 0.4;

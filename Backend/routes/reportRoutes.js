@@ -4,6 +4,7 @@ const router = express.Router();
 
 const reportController = require('../controllers/reportController');
 const reportAdminAuth = require('../middleware/reportAdminAuth');
+const buildReportInsights = require('../services/reportInsights');
 
 // All report routes require an approved Supabase admin.
 router.use('/reports', reportAdminAuth);
@@ -52,7 +53,7 @@ router.get('/reports', async (req, res) => {
         return res.status(200).json({
             success: true,
             reportType: type,
-            data
+            data: { ...data, ...buildReportInsights(type, data) }
         });
 
     } catch (error) {

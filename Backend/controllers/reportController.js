@@ -89,8 +89,28 @@ exports.getFoodListingsReport = async ({ startDate, endDate }, supabase) => {
 
         const dietary_preferences = Object.entries(dietary_preferences_count).map(([name, value]) => ({ name, value }));
 
+        const totalFoodOffered = food_listings.reduce((sum, row) => sum + Number(row.pax_total || 0), 0);
+        const timing = new Map();
+        const types = new Map();
+        for (const row of food_listings) {
+            const collected = (row.claims || []).filter(c => c.checked_in === true && c.status === 'completed').length;
+            const date = new Date(row.pickup_start);
+            if (Number.isFinite(date.getTime())) {
+                const local = new Date(date.getTime() + 8 * 3600000);
+                const key = ['Sun','Mon','Tue','Wed','Thu','Fri','Sat'][local.getUTCDay()] + ' ' + (local.getUTCHours() < 11 ? 'Before 11:00' : local.getUTCHours() < 15 ? '11:00-14:59' : '15:00 onwards');
+                const slot = timing.get(key) || { period: key, offered: 0, collected: 0 };
+                slot.offered += Number(row.pax_total || 0); slot.collected += collected; timing.set(key, slot);
+            }
+            const key = row.food_type || 'Others';
+            const type = types.get(key) || { food_type: key, offered: 0, collected: 0 };
+            type.offered += Number(row.pax_total || 0); type.collected += collected; types.set(key, type);
+        }
         return {
             data_coverage,
+            totalFoodOffered,
+            fulfilmentRate: totalFoodOffered ? Number((totalPaxDistributed / totalFoodOffered * 100).toFixed(2)) : null,
+            distributionTiming: [...timing.values()],
+            foodTypePerformance: [...types.values()],
             totalPaxDistributed,
             totalPaxRemaining,
             totalFoodSaved,
