@@ -59,7 +59,7 @@ class FoodListingModel {
             .select('pickup_end, pax_remaining, status')
             .eq('id', id)
             .is('deleted_at', null)
-            .single();
+            .maybeSingle();
 
         if (error) throw error;
         return data;
@@ -122,11 +122,8 @@ class FoodListingModel {
             )
         `)
             .eq('listing_id', listingId)
-            .order('claimed_at', { ascending: false });
-
-        if (error) throw error;
-
-        return data || [];
+            .order('claimed_at', { ascending: false })
+            .order('id', { ascending: true }));
     }
 
     static async delete(id) {
