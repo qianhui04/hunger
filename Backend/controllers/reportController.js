@@ -113,6 +113,9 @@ exports.getUserActivityReport = async ({ startDate, endDate }, supabase) => {
             totalRegisteredUsers: user_activity.totalRegisteredUsers,
             totalActiveUsers: user_activity.totalActiveUsers,
             totalProviders: user_activity.totalProviders,
+            totalReceivers: user_activity.totalReceivers,
+            activeProviders: user_activity.activeProviders,
+            activeReceivers: user_activity.activeReceivers,
             totalSuccessfulClaims: user_activity.totalSuccessfulClaims,
             totalUsersSuccessfullyClaimed: user_activity.totalUsersSuccessfullyClaimed,
             totalCancelledClaims: user_activity.totalCancelledClaims
@@ -128,11 +131,18 @@ exports.getLocationActivityReport = async ({ startDate, endDate }, supabase) => 
     try {
         const location_activity = await ReportModel.getLocationActivity(supabase, startDate, endDate);
 
-        const mostPickUpLocation = (location_activity.mostPickUpLocation || []).map(location => ({
-            pickup_location: location.pickup_location,
-            pax_distributed: location.pax_total
-                - location.pax_remaining,
-        })).sort((a, b) => b.pax_distributed - a.pax_distributed);
+        const groups = new Map();
+        for (const listing of location_activity.mostPickUpLocation || []) {
+            const name = (listing.pickup_location || 'Unknown location').trim();
+            const key = name.toLowerCase();
+            const row = groups.get(key) || { pickup_location: name, pax_offered: 0, pax_distributed: 0 };
+            row.pax_offered += Number(listing.pax_total) || 0;
+            row.pax_distributed += (listing.claims || []).filter(c => c.checked_in === true && c.status === 'completed').length;
+            groups.set(key, row);
+        }
+        const mostPickUpLocation = [...groups.values()].map(row => ({
+            ...row, fulfilment_rate: row.pax_offered ? Number((row.pax_distributed / row.pax_offered * 100).toFixed(2)) : null
+        })).sort((a,b) => b.pax_distributed - a.pax_distributed);
 
         return {
             data_coverage: location_activity.mostPickUpLocation.length,

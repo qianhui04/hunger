@@ -1,3 +1,8 @@
+function malaysiaBounds(startDate, endDate) {
+    return { start: new Date(startDate + 'T00:00:00+08:00').toISOString(),
+        end: new Date(new Date(endDate + 'T00:00:00+08:00').getTime() + 86400000).toISOString() };
+}
+
 class ReportModel {
 
     static async getOverallSummary(supabase, startDate, endDate) {
@@ -111,6 +116,7 @@ class ReportModel {
 
 
     static async getFoodListings(supabase, startDate, endDate) {
+        const { start, end } = malaysiaBounds(startDate, endDate);
         const { data: food_listings, error: foodListingsError } = await supabase
             .from('food_listings')
             .select(`
@@ -124,8 +130,8 @@ class ReportModel {
                     status
                 )
             `)
-            .gte('created_at', startDate)
-            .lte('created_at', endDate)
+            .gte('created_at', start)
+            .lt('created_at', end)
             .order('created_at', { ascending: false });
 
         if (foodListingsError) throw foodListingsError;
@@ -162,9 +168,15 @@ class ReportModel {
             .gte('claimed_at', start)
             .lt('claimed_at', end);
 
-        const activeUsers = new Set(
-            (claims || []).map(claim => claim.user_uid)
-        ).size;
+        const activeReceivers = new Set((claims || []).map(claim => claim.user_uid));
+        const { data: posted, error: postedError } = await supabase
+            .from('food_listings').select('host_uid').gte('created_at', start).lt('created_at', end);
+        if (postedError) throw postedError;
+        const activeProviders = new Set((posted || []).map(row => row.host_uid));
+        const activeUsers = new Set([...activeReceivers, ...activeProviders]).size;
+        const { count: receiverCount, error: receiverError } = await supabase
+            .from('users').select('*', { count: 'exact', head: true }).contains('sub_roles', ['receiver']);
+        if (receiverError) throw receiverError;
 
         if (claimsError) throw claimsError;
 
@@ -180,13 +192,14 @@ class ReportModel {
         if (providerError) throw providerError;
 
         // total number of successful claims within time range
-        const { data: successfulClaims, error: successfulClaimsError } = await supabase
+        const { count: successfulClaims, error: successfulClaimsError } = await supabase
             .from('claims')
             .select('*', {
                 count: 'exact',
                 head: true
             })
             .eq('status', 'completed')
+            .eq('checked_in', true)
             .gte('claimed_at', start)
             .lt('claimed_at', end);
 
@@ -197,6 +210,7 @@ class ReportModel {
             .from('claims')
             .select('user_uid')
             .eq('status', 'completed')
+            .eq('checked_in', true)
             .gte('checkin_at', start)
             .lt('checkin_at', end);
 
@@ -207,7 +221,7 @@ class ReportModel {
         if (usersClaimedError) throw usersClaimedError;
 
         // total number of cancelled claim
-        const { data: cancelledClaims, error: cancelledClaimsError } = await supabase
+        const { count: cancelledClaims, error: cancelledClaimsError } = await supabase
             .from('claims')
             .select('*', {
                 count: 'exact',
@@ -222,6 +236,9 @@ class ReportModel {
         return {
             totalRegisteredUsers: count ?? 0,
             totalActiveUsers: activeUsers,
+            activeProviders: activeProviders.size,
+            activeReceivers: activeReceivers.size,
+            totalReceivers: receiverCount ?? 0,
             totalProviders: providerCount ?? 0,
             totalSuccessfulClaims: successfulClaims ?? 0,
             totalUsersSuccessfullyClaimed: usersClaimedCount,
@@ -230,6 +247,7 @@ class ReportModel {
     }
 
     static async getLocationActivity(supabase, startDate, endDate) {
+        const { start, end } = malaysiaBounds(startDate, endDate);
 
         // most pickup location
         const { data: mostPickUpLocation, error: mostPickUpLocationError } = await supabase
@@ -237,10 +255,11 @@ class ReportModel {
             .select(`
                 pax_remaining, 
                 pax_total,
-                pickup_location
+                pickup_location,
+                claims (id, checked_in, status)
                 `)
-            .gte('created_at', startDate)
-            .lt('created_at', endDate)
+            .gte('created_at', start)
+            .lt('created_at', end)
 
         if (mostPickUpLocationError) throw mostPickUpLocationError;
 
@@ -295,7 +314,9 @@ class ReportModel {
         );
 
         // 4. Count successfully collected portions.
+        const listingIds = new Set(listingRows.map(row => row.id));
         const totalPaxSuccessfullyServed = claimRows.length;
+        const cohortCollected = claimRows.filter(row => listingIds.has(row.listing_id)).length;
 
         // 5. Estimate food saved.
         const KG_PER_PORTION = 0.4;
@@ -307,7 +328,7 @@ class ReportModel {
         // 6. Calculate collection rate.
         const foodCollectionRate = totalPaxOffered > 0
             ? Number((
-                totalPaxSuccessfullyServed / totalPaxOffered * 100
+                cohortCollected / totalPaxOffered * 100
             ).toFixed(2))
             : 0;
 
@@ -359,7 +380,7 @@ class ReportModel {
 
             foodOfferedVsCollected: {
                 offered: totalPaxOffered,
-                collected: totalPaxSuccessfullyServed
+                collected: cohortCollected
             },
 
             foodCollectionRate,
