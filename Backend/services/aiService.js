@@ -95,38 +95,8 @@ Use these score ranges as general guidance:
 
 A high confidence score may mean that you are confident the available evidence is insufficient to establish a violation. Explain exactly which overall conclusion is well-supported and what remains unknown. Do not assign high confidence solely because you can confidently say that information is missing.
 
-**CONFIDENCE LEVEL CLASSIFICATION**
-
-The administrator-configured confidence threshold determines the official confidence level. The current threshold will be provided in the AI configuration.
-
-Use the following calculation to determine the corresponding confidence level:
-- lowerRange = confidenceThreshold / 3
-- upperRange = (confidenceThreshold + 100) / 2
-
-Classification:
-- Below lowerRange: Very Low
-- From lowerRange to below lowerRange × 2: Low
-- From lowerRange × 2 to below confidenceThreshold: Moderate
-- From confidenceThreshold to below upperRange: High
-- Equal to or above upperRange: Very High
-
-Your confidenceExplanation must use the same confidence level as the calculated classification for your confidenceScore and the supplied confidenceThreshold.
-
-Do not use fixed confidence thresholds when determining the confidence level. Always use the administrator-configured threshold.
-
-IMPORTANT:
-- The confidenceThreshold supplied in the user prompt is the current administrator-configured threshold.
-- Calculate the confidence level using the exact formula above.
-- Do not use the general confidence score guidance ranges as the official classification.
-- Your confidenceExplanation must use the same classification as the calculated confidence level.
-- Do not invent or assume a different confidence threshold.
-
-The confidenceExplanation must explain the reasoning behind the
-assigned confidence level, not how the level was mathematically
-calculated.
-
-Never describe the threshold, calculation formula, score ranges,
-or classification process in the explanation.
+CONFIDENCE EXPLANATION
+Explain the evidence supporting the confidence score and the important uncertainties that limit the assessment. Do not state a categorical confidence level (Very Low, Low, Moderate, High or Very High), repeat the numeric score, or discuss classification thresholds or formulas. The backend determines the displayed confidence level independently.
 
 BEHAVIOURAL TAG
 Choose exactly ONE concise tag that best describes the dominant pattern:
@@ -199,7 +169,7 @@ Return valid JSON only. Do not include Markdown fences, headings, or text outsid
 All five scores must be integers from 0 to 100.
 
 confidenceExplanation:
-- Explain why the overall assessment has this confidence level.
+- Explain why the available evidence supports the assigned confidence score, without naming a confidence level.
 - Focus on the reliability of the available reports and supporting information.
 - Identify the main factors supporting the assessment and the most important uncertainty.
 - Prefer 2–3 concise sentences.
@@ -669,8 +639,7 @@ class AIService {
                 CONFIDENCE CONFIGURATION:
                 Confidence Threshold: ${confidenceThreshold}
 
-                Apply the confidence level classification formula in the system instructions.
-                Ensure confidenceExplanation uses the corresponding classification for the generated confidenceScore.
+                Explain the evidence and uncertainty behind the confidence score without stating a confidence level.
 
                 TICKET DATA:
                 ${JSON.stringify(analysisInput, null, 2)}`;
