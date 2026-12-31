@@ -1,3 +1,4 @@
+import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
 import { useState, useEffect, useRef } from 'react';
 import { StatCard } from '../components/StatCard';
@@ -334,6 +335,7 @@ export function Dashboard() {
   const [matrixData, setMatrixData] = useState<HeatmapRow[]>([]);
   const [showExpiringListings, setShowExpiringListings] = useState(false);
   const [expiringSoonListings, setExpiringSoonListings] = useState([]);
+  const expiringPage = useRecordPage(expiringSoonListings);
   const [selectedWeekDate, setSelectedWeekDate] = useState(
     () => getLocalDateString(new Date())
   );
@@ -636,7 +638,7 @@ export function Dashboard() {
                         </thead>
 
                         <tbody className="divide-y divide-gray-100 bg-white">
-                          {expiringSoonListings.map((listing: any) => (
+                          {expiringPage.items.map((listing: any) => (
                             <tr key={listing.id} className="cursor-pointer hover:bg-gray-50 transition-colors" onClick={() => navigate(`/food-listings/${listing.id}`)}>
                               <td className="whitespace-nowrap px-5 py-4 font-medium text-gray-900">
                                 {listing.food_type || 'Others'}
@@ -668,13 +670,7 @@ export function Dashboard() {
                     </div>
                   )}
                   <div className="mt-4 border-t border-gray-100 pt-4">
-                    <Pagination
-                      currentPage={todayListingsPage}
-                      totalItems={todayListings.length}
-                      pageSize={TODAY_LISTINGS_PAGE_SIZE}
-                      onPageChange={setTodayListingsPage}
-                      itemLabel="listings"
-                    />
+                    <div className="px-3 py-3"><Pagination currentPage={expiringPage.page} totalItems={expiringPage.total} pageSize={10} onPageChange={expiringPage.setPage} itemLabel="listings" /></div>
                   </div>
                 </div>
               )}
@@ -739,6 +735,13 @@ export function Dashboard() {
                   </table>
                 )}
               </div>
+              <Pagination
+                      currentPage={todayListingsPage}
+                      totalItems={todayListings.length}
+                      pageSize={TODAY_LISTINGS_PAGE_SIZE}
+                      onPageChange={setTodayListingsPage}
+                      itemLabel="listings"
+                    />
             </CardContainer>
 
             {/* Charts Grid */}

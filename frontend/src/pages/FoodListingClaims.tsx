@@ -1,3 +1,5 @@
+import Pagination from '../components/Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
 import { useEffect, useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
@@ -47,6 +49,7 @@ export function FoodListingClaims() {
     const navigate = useNavigate();
 
     const [claims, setClaims] = useState<Claim[]>([]);
+    const claimPage = useRecordPage(claims);
     const [listing, setListing] = useState<FoodListing | null>(null);
     const [loading, setLoading] = useState(true);
     const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -233,7 +236,7 @@ export function FoodListingClaims() {
                                 </thead>
 
                                 <tbody className="divide-y divide-gray-100">
-                                    {claims.map((claim) => (
+                                    {claimPage.items.map((claim) => (
                                         <tr key={claim.id} className="hover:bg-gray-50">
 
                                             <td className="px-5 py-4">
@@ -299,6 +302,7 @@ export function FoodListingClaims() {
                         </div>
                     )}
 
+                <div className="px-3 py-3"><Pagination currentPage={claimPage.page} totalItems={claimPage.total} pageSize={10} onPageChange={claimPage.setPage} itemLabel="claims" /></div>
                 </CardContainer>
 
             </div>

@@ -1,6 +1,8 @@
+import Pagination from '../components/Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
-import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect, useRef } from 'react';
+import { useNavigate, useLocation } from 'react-router-dom';
 import {
     AlertTriangle, MessageSquare, Settings, Sparkles,
     Sliders, Search, Eye, Filter, Info
@@ -94,6 +96,12 @@ const apiBaseUrl = (
 ).replace(/\/$/, '');
 
 export function AbuseSafety() {
+    const location = useLocation();
+    const restored = location.state?.ticketQueue;
+    const queueRef = useRef<HTMLDivElement>(null);
+    const detailRef = useRef<HTMLDivElement>(null);
+    const restoredScroll = useRef(false);
+    const [queueLoaded, setQueueLoaded] = useState(false);
     // Core Operational States
     const [tickets, setTickets] = useState<AbuseTicket[]>([]);
     const [ticketStatistics, setTicketStatistics] = useState<TicketStatistics>({
@@ -104,9 +112,9 @@ export function AbuseSafety() {
         claimReports: 0,
         userReports: 0
     });
-    const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('All Tickets');
+    const [selectedTicketId, setSelectedTicketId] = useState<string | null>(restored?.selectedTicketId ?? null);
+    const [searchTerm, setSearchTerm] = useState<string>(restored?.searchTerm ?? '');
+    const [statusFilter, setStatusFilter] = useState<string>(restored?.statusFilter ?? 'All Tickets');
     const [aiConfig, setAiConfig] = useState({
         report_frequency_weight: 20,
         report_consistency_weight: 25,
@@ -175,9 +183,20 @@ export function AbuseSafety() {
             );
     }, [tickets, searchTerm, statusFilter]);
 
+    const queuePage = useRecordPage(processedQueue, restored?.page ?? 1, `${searchTerm}:${statusFilter}`, queueLoaded);
+    useEffect(() => {
+        if (!queueLoaded || restoredScroll.current) return;
+        restoredScroll.current = true;
+        const frame = requestAnimationFrame(() => {
+            if (queueRef.current) queueRef.current.scrollTop = restored?.queueScroll ?? 0;
+            if (detailRef.current) detailRef.current.scrollTop = restored?.detailScroll ?? 0;
+        });
+        return () => cancelAnimationFrame(frame);
+    }, [queueLoaded, restored]);
     const currentTicket = useMemo(() => {
-        return tickets.find(t => t.id === selectedTicketId) || tickets[0];
-    }, [tickets, selectedTicketId]);
+        return queuePage.items.find(t => t.id === selectedTicketId) || queuePage.items[0];
+    }, [queuePage.items, selectedTicketId]);
+    const evidencePage = useRecordPage(currentTicket?.abuse_reports || [], 1, currentTicket?.id ?? '');
 
     const getBehaviorTagStyles = (tag: string) => {
         switch (tag) {
@@ -205,6 +224,7 @@ export function AbuseSafety() {
             }
 
             setTickets(result);
+            setQueueLoaded(true);
             return true;
         } catch (error) {
             setErrorMessage(
@@ -782,9 +802,9 @@ export function AbuseSafety() {
                     </div>
 
                     {/* Ticket List */}
-                    <div className="flex-1 overflow-y-auto divide-y divide-gray-100">
+                    <div ref={queueRef} className="flex-1 overflow-y-auto divide-y divide-gray-100">
                         {processedQueue.length > 0 ? (
-                            processedQueue.map((ticket) => {
+                            queuePage.items.map((ticket) => {
                                 const firstReport = ticket.abuse_reports?.[0];
 
                                 const reportReasons = [
@@ -797,7 +817,7 @@ export function AbuseSafety() {
                                     ?.map(report => report.notes)
                                     .filter(Boolean) || [];
 
-                                const isSelected = selectedTicketId === ticket.id;
+                                const isSelected = currentTicket?.id === ticket.id;
 
                                 return (
                                     <div
@@ -942,6 +962,7 @@ export function AbuseSafety() {
                             </div>
                         )}
                     </div>
+<div className="px-3 py-3"><Pagination currentPage={queuePage.page} totalItems={queuePage.total} pageSize={10} onPageChange={queuePage.setPage} itemLabel="tickets" /></div>
                 </div>
 
                 {/* Right Panel: Compact Incident Review Workspace */}
@@ -949,7 +970,7 @@ export function AbuseSafety() {
                     <div className="lg:col-span-7 bg-white border border-gray-200 rounded-2xl shadow-sm h-[600px] flex flex-col overflow-hidden">
 
                         {/* Scrollable Content */}
-                        <div className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
+                        <div ref={detailRef} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
 
                             {/* 1. Header */}
                             <div className="flex items-center justify-between">
@@ -1068,7 +1089,7 @@ export function AbuseSafety() {
                                         <button
                                             onClick={() => {
                                                 navigate(`/food-listings/${currentTicket.target_object_id}`, {
-                                                    state: { from: '/abuse-safety' }
+                                                    state: { from: '/abuse-safety', ticketQueue: { selectedTicketId: currentTicket.id, searchTerm, statusFilter, page: queuePage.page, queueScroll: queueRef.current?.scrollTop ?? 0, detailScroll: detailRef.current?.scrollTop ?? 0 } }
                                                 });
                                             }}
                                             disabled={!currentTicket.target_object_id}
@@ -1124,7 +1145,7 @@ export function AbuseSafety() {
 
                                 <div className="space-y-2">
                                     {currentTicket.abuse_reports?.length ? (
-                                        currentTicket.abuse_reports.map((report, index) => (
+                                        evidencePage.items.map((report, index) => (
                                             <div
                                                 key={report.id}
                                                 className="bg-gray-50 rounded-xl p-3"
@@ -1170,6 +1191,7 @@ export function AbuseSafety() {
                                 </div>
                             </section>
 
+<div className="px-3 py-3"><Pagination currentPage={evidencePage.page} totalItems={evidencePage.total} pageSize={10} onPageChange={evidencePage.setPage} itemLabel="reports" /></div>
                             {/* 5. AI Assessment */}
                             <section className="space-y-3">
                                 <h3 className="text-sm font-bold text-gray-900">

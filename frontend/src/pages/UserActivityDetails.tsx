@@ -1,3 +1,5 @@
+import Pagination from '../components/Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
 
 import { useParams, useNavigate } from 'react-router-dom';
@@ -129,6 +131,8 @@ export function UserActivityDetails() {
         fetchUserActivity();
     }, []);
 
+    const listingPage = useRecordPage(userActivity?.listings || [], 1, userId);
+    const claimPage = useRecordPage(userActivity?.claims || [], 1, userId);
     const subRoles = userActivity?.user?.sub_roles || "";
 
     const isProvider = subRoles.includes("provider");
@@ -292,7 +296,7 @@ export function UserActivityDetails() {
                             </thead>
 
                             <tbody>
-                                {userActivity?.listings?.map((listing) => (
+                                {listingPage.items.map((listing) => (
                                     <tr
                                         key={listing.id}
                                         className="border-b border-gray-100 last:border-0 hover:bg-[#F9FBF9]"
@@ -349,6 +353,7 @@ export function UserActivityDetails() {
                             </tbody>
                         </table>
                     </div>
+<div className="px-3 py-3"><Pagination currentPage={listingPage.page} totalItems={listingPage.total} pageSize={10} onPageChange={listingPage.setPage} itemLabel="listings" /></div>
                 </section>
             )}
 
@@ -384,7 +389,7 @@ export function UserActivityDetails() {
                             </thead>
 
                             <tbody>
-                                {userActivity?.claims.map((claim) => (
+                                {claimPage.items.map((claim) => (
                                     <tr
                                         key={claim.id}
                                         className="border-b border-gray-100 last:border-0 hover:bg-[#F9FBF9]"
@@ -426,6 +431,7 @@ export function UserActivityDetails() {
                             </tbody>
                         </table>
                     </div>
+<div className="px-3 py-3"><Pagination currentPage={claimPage.page} totalItems={claimPage.total} pageSize={10} onPageChange={claimPage.setPage} itemLabel="claims" /></div>
                 </section>
             )}
         </div>

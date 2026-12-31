@@ -1,3 +1,5 @@
+import Pagination from '../components/Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 import { authFetch } from '../lib/authFetch';
 import React, { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import {
@@ -325,6 +327,7 @@ export function LocationActivity() {
     return matchesFulfillment && matchesSearch;
   });
 
+  const tablePage = useRecordPage(filteredLocations, 1, `${searchTerm}:${viewFilter}`);
   const mapLocations = filteredLocations.filter(
     (loc) =>
       loc.lat !== null &&
@@ -956,7 +959,7 @@ export function LocationActivity() {
             </thead>
             <tbody className="divide-y divide-gray-100">
               {filteredLocations.length > 0 ? (
-                filteredLocations.map((loc) => {
+                tablePage.items.map((loc) => {
                   const isSelected = selectedListingId === loc.id;
 
                   const hasCoordinates =
@@ -1084,6 +1087,7 @@ export function LocationActivity() {
             </tbody>
           </table>
         </div>
+<div className="px-3 py-3"><Pagination currentPage={tablePage.page} totalItems={tablePage.total} pageSize={10} onPageChange={tablePage.setPage} itemLabel="listings" /></div>
 
       </div>
     </div>

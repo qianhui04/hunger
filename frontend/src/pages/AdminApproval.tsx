@@ -1,3 +1,5 @@
+import Pagination from '../components/Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 import React, { useState, useMemo, useEffect } from 'react';
 import {
     CheckCircle,
@@ -473,6 +475,7 @@ export default function AdminApproval() {
             )
         );
     }, [requests, searchTerm, activeTab]);
+    const requestPage = useRecordPage(filteredRequests, 1, `${searchTerm}:${activeTab}`);
 
     return (
         <div className="w-full p-6 max-w-6xl mx-auto space-y-6 font-sans antialiased text-gray-800">
@@ -701,7 +704,7 @@ export default function AdminApproval() {
                 </div>
             ) : (
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                    {filteredRequests.map((req) => (
+                    {requestPage.items.map((req) => (
                         <div
                             key={req.id}
                             className="bg-white border border-gray-200/80 rounded-xl p-4 shadow-sm hover:shadow-md hover:border-gray-300 transition-all flex flex-col justify-between relative min-h-[150px]"
@@ -880,6 +883,7 @@ export default function AdminApproval() {
             )
             }
 
+<div className="px-3 py-3"><Pagination currentPage={requestPage.page} totalItems={requestPage.total} pageSize={10} onPageChange={requestPage.setPage} itemLabel="accounts" /></div>
         </div >
     );
 }

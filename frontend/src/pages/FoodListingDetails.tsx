@@ -212,7 +212,7 @@ export function FoodListingDetails() {
         return (
             <div className="p-6">
                 <button
-                    onClick={() => navigate(backPath)}
+                    onClick={() => navigate(backPath, { state: location.state?.ticketQueue ? { ticketQueue: location.state.ticketQueue } : undefined })}
                     className="mb-5 inline-flex items-center gap-2 text-sm text-gray-600 hover:text-gray-900"
                 >
                     <ArrowLeft size={16} />
@@ -233,7 +233,7 @@ export function FoodListingDetails() {
             <div className="mx-auto max-w-6xl">
                 {/* Page header */}
                 <button
-                    onClick={() => navigate(backPath)}
+                    onClick={() => navigate(backPath, { state: location.state?.ticketQueue ? { ticketQueue: location.state.ticketQueue } : undefined })}
                     className="mb-5 inline-flex items-center gap-2 text-sm text-gray-500 transition hover:text-gray-900"
                 >
                     <ArrowLeft size={17} />
