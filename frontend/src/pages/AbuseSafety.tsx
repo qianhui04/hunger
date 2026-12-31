@@ -95,16 +95,23 @@ const apiBaseUrl = (
     import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000'
 ).replace(/\/$/, '');
 
+// Short-lived, in-memory snapshot for returning from listing details.
+let returnSnapshot: { owner: string; tickets: AbuseTicket[]; statistics: TicketStatistics; at: number } | undefined;
+
 export function AbuseSafety() {
     const location = useLocation();
+    const { user } = useAuth();
+    const [snapshot] = useState(() => location.state?.ticketQueue && user?.id && returnSnapshot?.owner === user.id && Date.now() - returnSnapshot.at < 300000 ? returnSnapshot : undefined);
+    const workspaceRef = useRef<HTMLDivElement>(null);
+    const [panelHeight, setPanelHeight] = useState(600);
     const restored = location.state?.ticketQueue;
     const queueRef = useRef<HTMLDivElement>(null);
     const detailRef = useRef<HTMLDivElement>(null);
     const restoredScroll = useRef(false);
-    const [queueLoaded, setQueueLoaded] = useState(false);
+    const [queueLoaded, setQueueLoaded] = useState(Boolean(snapshot));
     // Core Operational States
-    const [tickets, setTickets] = useState<AbuseTicket[]>([]);
-    const [ticketStatistics, setTicketStatistics] = useState<TicketStatistics>({
+    const [tickets, setTickets] = useState<AbuseTicket[]>(snapshot?.tickets ?? []);
+    const [ticketStatistics, setTicketStatistics] = useState<TicketStatistics>(snapshot?.statistics ?? {
         totalTickets: 0,
         unresolvedTickets: 0,
         resolvedTickets: 0,
@@ -138,7 +145,18 @@ export function AbuseSafety() {
     const [analysisElapsedSeconds, setAnalysisElapsedSeconds] = useState(0);
     const [aiActionMessage, setAiActionMessage] = useState('');
 
-    const { user } = useAuth();
+    useEffect(() => { returnSnapshot = undefined; }, []);
+    useEffect(() => {
+        const resize = () => {
+            const top = workspaceRef.current?.getBoundingClientRect().top;
+            if (top !== undefined) setPanelHeight(Math.max(340, Math.floor(window.innerHeight - top - 24)));
+        };
+        resize();
+        window.addEventListener('resize', resize);
+        const observer = new ResizeObserver(resize);
+        if (workspaceRef.current?.parentElement) observer.observe(workspaceRef.current.parentElement);
+        return () => { window.removeEventListener('resize', resize); observer.disconnect(); };
+    }, []);
 
     const processedQueue = useMemo(() => {
         const query = searchTerm.toLowerCase().trim();
@@ -186,8 +204,8 @@ export function AbuseSafety() {
     const queuePage = useRecordPage(processedQueue, restored?.page ?? 1, `${searchTerm}:${statusFilter}`, queueLoaded);
     useEffect(() => {
         if (!queueLoaded || restoredScroll.current) return;
-        restoredScroll.current = true;
         const frame = requestAnimationFrame(() => {
+            restoredScroll.current = true;
             if (queueRef.current) queueRef.current.scrollTop = restored?.queueScroll ?? 0;
             if (detailRef.current) detailRef.current.scrollTop = restored?.detailScroll ?? 0;
         });
@@ -218,6 +236,7 @@ export function AbuseSafety() {
             const result = await response.json();
 
             if (!response.ok) {
+                if (response.status === 401 || response.status === 403) { setTickets([]); returnSnapshot = undefined; }
                 throw new Error(
                     getAdminErrorMessage(result.code, response.status)
                 );
@@ -685,7 +704,7 @@ export function AbuseSafety() {
     };
 
     return (
-        <div className="space-y-6">
+        <div className="space-y-4">
 
             {/* Module Title Section */}
             <div>
@@ -697,7 +716,7 @@ export function AbuseSafety() {
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
 
                 {/* Total Tickets */}
-                <div className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm">
+                <div className="bg-white rounded-xl p-3 border border-gray-200 shadow-sm">
                     <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-gray-500">
                             Total Tickets
@@ -705,7 +724,7 @@ export function AbuseSafety() {
                         <MessageSquare size={20} className="text-gray-400" />
                     </div>
 
-                    <p className="text-3xl font-semibold text-gray-900 mt-3">
+                    <p className="text-2xl font-semibold text-gray-900 mt-1">
                         {ticketStatistics.totalTickets}
                     </p>
 
@@ -715,7 +734,7 @@ export function AbuseSafety() {
                 </div>
 
                 {/* Unresolved Tickets */}
-                <div className="bg-white rounded-xl p-5 border border-amber-200 shadow-sm">
+                <div className="bg-white rounded-xl p-3 border border-amber-200 shadow-sm">
                     <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-amber-700">
                             Unresolved Tickets
@@ -723,7 +742,7 @@ export function AbuseSafety() {
                         <AlertTriangle size={20} className="text-amber-500" />
                     </div>
 
-                    <p className="text-3xl font-semibold text-amber-700 mt-3">
+                    <p className="text-2xl font-semibold text-amber-700 mt-1">
                         {ticketStatistics.unresolvedTickets}
                     </p>
 
@@ -733,7 +752,7 @@ export function AbuseSafety() {
                 </div>
 
                 {/* Resolved Tickets */}
-                <div className="bg-white rounded-xl p-5 border border-green-200 shadow-sm">
+                <div className="bg-white rounded-xl p-3 border border-green-200 shadow-sm">
                     <div className="flex items-center justify-between">
                         <p className="text-sm font-medium text-green-700">
                             Resolved Tickets
@@ -741,7 +760,7 @@ export function AbuseSafety() {
                         <Eye size={20} className="text-green-600" />
                     </div>
 
-                    <p className="text-3xl font-semibold text-green-700 mt-3">
+                    <p className="text-2xl font-semibold text-green-700 mt-1">
                         {ticketStatistics.resolvedTickets}
                     </p>
 
@@ -753,10 +772,10 @@ export function AbuseSafety() {
             </div>
 
             {/* Primary Workspace Dual Columns Split (FR: Review Submitted Abuse Reports View) */}
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+            <div ref={workspaceRef} className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start" style={{ "--ticket-panel-height": `${panelHeight}px` } as import('react').CSSProperties}>
 
                 {/* Left Pane: Ticket Queue */}
-                <div className="lg:col-span-5 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-[650px]">
+                <div className="lg:col-span-5 bg-white border border-gray-200 rounded-xl shadow-sm overflow-hidden flex flex-col h-[600px] lg:h-[var(--ticket-panel-height)]">
 
                     {/* Header */}
                     <div className="p-5 border-b border-gray-100 space-y-4">
@@ -802,7 +821,7 @@ export function AbuseSafety() {
                     </div>
 
                     {/* Ticket List */}
-                    <div ref={queueRef} className="flex-1 overflow-y-auto divide-y divide-gray-100">
+                    <div ref={queueRef} className="flex-1 min-h-0 overflow-y-auto divide-y divide-gray-100">
                         {processedQueue.length > 0 ? (
                             queuePage.items.map((ticket) => {
                                 const firstReport = ticket.abuse_reports?.[0];
@@ -967,7 +986,7 @@ export function AbuseSafety() {
 
                 {/* Right Panel: Compact Incident Review Workspace */}
                 {currentTicket && (
-                    <div className="lg:col-span-7 bg-white border border-gray-200 rounded-2xl shadow-sm h-[600px] flex flex-col overflow-hidden">
+                    <div className="lg:col-span-7 bg-white border border-gray-200 rounded-2xl shadow-sm h-[600px] lg:h-[var(--ticket-panel-height)] flex flex-col overflow-hidden">
 
                         {/* Scrollable Content */}
                         <div ref={detailRef} className="flex-1 min-h-0 overflow-y-auto p-5 space-y-5">
@@ -1088,6 +1107,7 @@ export function AbuseSafety() {
                                     <div className="mt-4">
                                         <button
                                             onClick={() => {
+                                                if (user?.id) returnSnapshot = { owner: user.id, tickets, statistics: ticketStatistics, at: Date.now() };
                                                 navigate(`/food-listings/${currentTicket.target_object_id}`, {
                                                     state: { from: '/abuse-safety', ticketQueue: { selectedTicketId: currentTicket.id, searchTerm, statusFilter, page: queuePage.page, queueScroll: queueRef.current?.scrollTop ?? 0, detailScroll: detailRef.current?.scrollTop ?? 0 } }
                                                 });
