@@ -29,7 +29,7 @@ export function buildCSV(
         String(today.getDate()).padStart(2, '0')
     ].join('-');
 
-    rows.push(['Generated On', `="${generatedDate}"`]);
+    rows.push(['Generated On', generatedDate]);
 
     rows.push([]);
 
@@ -94,7 +94,8 @@ export function buildCSV(
         .map(row =>
             row
                 .map(cell => {
-                    const text = String(cell ?? '');
+                    const raw = String(cell ?? '');
+                    const text = /^[\\s]*[=+@-]/.test(raw) && typeof cell !== 'number' ? "'" + raw : raw;
                     return `"${text.replace(/"/g, '""')}"`;
                 })
                 .join(',')

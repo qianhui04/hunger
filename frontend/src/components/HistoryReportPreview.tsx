@@ -1,3 +1,5 @@
+import Pagination from './Pagination';
+import { useRecordPage } from '../lib/useRecordPage';
 
 interface HistoryReportPreviewProps {
     reportType: string;
@@ -45,6 +47,20 @@ const EmptyState = ({ message }: { message: string }) => (
         {message}
     </p>
 );
+
+const AnalyticsTable = ({ title, rows }: { title: string; rows: Record<string, unknown>[] }) => {
+    const page = useRecordPage(rows);
+    const fields = Object.keys(rows[0] || {});
+    return <Section title={title}>
+        <div className="border border-gray-200 rounded-lg overflow-x-auto">
+            <table className="w-full text-sm">
+                <thead className="bg-[#F5FAF5]"><tr>{fields.map(field => <th key={field} className="text-left px-4 py-3 font-medium">{field.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').replace(/\\b\\w/g, c => c.toUpperCase())}</th>)}</tr></thead>
+                <tbody>{page.items.map((row, index) => <tr key={index} className="border-t border-gray-100">{fields.map(field => <td key={field} className="px-4 py-3">{formatNumber(row[field])}</td>)}</tr>)}</tbody>
+            </table>
+        </div>
+        <Pagination currentPage={page.page} totalItems={page.total} pageSize={10} onPageChange={page.setPage} itemLabel="records" />
+    </Section>;
+};
 
 const HistoryReportPreview = ({
     reportType,
@@ -124,32 +140,8 @@ const HistoryReportPreview = ({
         <>
             <MetricCard label="Data Coverage" value={reportData.data_coverage} />
 
-            <Section title="Most Popular Pickup Locations">
-                {reportData.mostPickUpLocation?.length > 0 ? (
-                    <div className="border border-gray-200 rounded-lg overflow-hidden">
-                        <table className="w-full text-sm">
-                            <thead className="bg-[#F5FAF5]">
-                                <tr>
-                                    <th className="text-left px-4 py-3 font-medium">Pickup Location</th>
-                                    <th className="px-4 py-3 text-right border-l border-gray-200">Pax Distributed</th>
-                                </tr>
-                            </thead>
-                            <tbody>
-                                {reportData.mostPickUpLocation.map((item: any, index: number) => (
-                                    <tr key={index} className="border-t border-gray-100">
-                                        <td className="px-4 py-3">{item.pickup_location}</td>
-                                        <td className="px-4 py-3 text-right border-l border-gray-200">
-                                            {formatNumber(item.pax_distributed)}
-                                        </td>
-                                    </tr>
-                                ))}
-                            </tbody>
-                        </table>
-                    </div>
-                ) : (
-                    <EmptyState message="No pickup location data available." />
-                )}
-            </Section>
+            {reportData.mostPickUpLocation?.length > 0 ? <AnalyticsTable title="Pickup Location Performance" rows={reportData.mostPickUpLocation} /> : <EmptyState message="No pickup location data available." />}
+
         </>
     );
 
@@ -216,6 +208,10 @@ const HistoryReportPreview = ({
             {reportType === 'location-activity' && renderLocationActivity()}
             {reportType === 'waste-reduction' && renderWasteReduction()}
 
+            {(reportType === 'summary' || reportType === 'food-listings') && reportData.totalFoodOffered != null && <div className="grid grid-cols-1 sm:grid-cols-2 gap-4"><MetricCard label="Food Offered" value={reportData.totalFoodOffered} /><MetricCard label="Fulfilment Rate" value={reportData.fulfilmentRate == null ? 'N/A' : reportData.fulfilmentRate + '%'} /></div>}
+            {reportType === 'summary' && reportData.weeklyDistribution?.length > 0 && <AnalyticsTable title="Weekly Distribution" rows={reportData.weeklyDistribution} />}
+            {reportType === 'food-listings' && reportData.distributionTiming?.length > 0 && <AnalyticsTable title="Distribution Timing" rows={reportData.distributionTiming} />}
+            {reportType === 'food-listings' && reportData.foodTypePerformance?.length > 0 && <AnalyticsTable title="Food Type Performance" rows={reportData.foodTypePerformance} />}
             {Array.isArray(reportData.keyFindingsAndRecommendations) && <Section title="Key Findings & Recommendations">
                 <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="font-semibold">{item.finding}</p><p><strong>Strategic Recommendation:</strong> {item.recommendation}</p><p><strong>Expected Impact:</strong> {item.expected_impact}</p>{item.follow_up_indicators && <p><strong>Suggested Follow-up Indicators:</strong> {item.follow_up_indicators}</p>}</div>)}</div>
                 <p className="mt-4 text-sm font-medium">Overall Conclusion: {reportData.conclusion}</p>
