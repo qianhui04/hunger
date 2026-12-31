@@ -73,11 +73,11 @@ exports.getFoodListingsReport = async ({ startDate, endDate }, supabase) => {
         const dietary_preferences_count = {};
 
         food_listings.forEach(item => {
-            const preferences = item.dietary_preferences || []
+            const preferences = Array.isArray(item.food_tags) ? [...new Set(item.food_tags.filter(Boolean))] : []
 
             if (preferences.length == 0) {
-                dietary_preferences_count['Others'] =
-                    (dietary_preferences_count['Others'] || 0) + 1
+                dietary_preferences_count['No Tags Specified'] =
+                    (dietary_preferences_count['No Tags Specified'] || 0) + 1
             }
             else {
                 preferences.forEach(preference => {
@@ -134,6 +134,8 @@ exports.getUserActivityReport = async ({ startDate, endDate }, supabase) => {
             totalActiveUsers: user_activity.totalActiveUsers,
             totalProviders: user_activity.totalProviders,
             totalReceivers: user_activity.totalReceivers,
+            providerRanking: user_activity.providerRanking,
+            receiverRanking: user_activity.receiverRanking,
             activeProviders: user_activity.activeProviders,
             activeReceivers: user_activity.activeReceivers,
             totalSuccessfulClaims: user_activity.totalSuccessfulClaims,

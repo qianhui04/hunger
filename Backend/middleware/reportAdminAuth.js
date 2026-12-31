@@ -33,7 +33,7 @@ async function reportAdminAuth(req, res, next) {
         const { data: profile, error: profileError } =
             await reportSupabase
                 .from('admin_profiles')
-                .select('id, role, status')
+                .select('id, role, status, name, email')
                 .eq('id', user.id)
                 .maybeSingle();
 

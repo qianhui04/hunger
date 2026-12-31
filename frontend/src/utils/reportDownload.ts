@@ -431,10 +431,10 @@ function createPDFDocument(
             checkPageSpace(25);
             items.slice(i,i+3).forEach(([label,value,unit],j)=>{
                 const x=margin+j*(width+4);
-                doc.setFillColor(...lightGreen); doc.roundedRect(x,y,width,22,2,2,'F');
-                doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(...grey);
+                doc.setFillColor(...darkGreen); doc.roundedRect(x,y,width,22,2,2,'F');
+                doc.setFont('helvetica','normal'); doc.setFontSize(8); doc.setTextColor(255,255,255);
                 doc.text(label,x+3,y+6);
-                doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(...darkGreen);
+                doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.setTextColor(255,255,255);
                 doc.text(fmt(value,unit),x+3,y+16);
             });
             y+=26;
@@ -446,15 +446,16 @@ function createPDFDocument(
         checkPageSpace(22+rows.length*12);
         heading(title);
         const max=Math.max(1,...rows.map(r=>Math.max(r.offered,r.collected)));
-        const w=contentWidth-72;
+        const w=contentWidth-90;
         doc.setFontSize(8); doc.setFont('helvetica','normal');
         for(const row of rows){
             doc.setTextColor(...grey); doc.text(doc.splitTextToSize(row.name,58).slice(0,2),margin,y+3);
-            doc.setFillColor(205,222,210); doc.rect(margin+60,y,w*row.offered/max,3,'F');
+            doc.setFillColor(102,187,106); doc.rect(margin+60,y,w*row.offered/max,3,'F');
             doc.setFillColor(...darkGreen); doc.rect(margin+60,y+4,w*row.collected/max,3,'F');
+            doc.setTextColor(30,40,35); doc.text(String(row.offered),margin+62+w*row.offered/max,y+3); doc.text(String(row.collected),margin+62+w*row.collected/max,y+7);
             y+=12;
         }
-        doc.setTextColor(...grey); doc.text('Light green: offered / registered    Dark green: collected / active',margin,y); y+=10;
+        doc.setTextColor(...grey); doc.text('Medium green: offered / registered    Dark green: collected / active',margin,y); y+=10;
     }
     const table = (title:string, rows:any[], project:(r:any)=>Record<string,unknown>) => {
         if(rows?.length) drawTable(title,rows.map(project));
@@ -492,12 +493,13 @@ function createPDFDocument(
                 }); y+=5;
             }
             table('Distribution Timing Details',d.distributionTiming,r=>({Period:r.period,Offered:r.offered,Collected:r.collected,Rate:fmt(r.offered?100*r.collected/r.offered:null,'%')}));
-            table('Dietary Preferences',d.dietary_preferences,r=>({Preference:r.name,Listings:r.value}));
+            table('Dietary & Food Tags',d.dietary_preferences,r=>({Preference:r.name,Listings:r.value}));
         }
     }else if(kind==='user-activity'){
         cards([['Registered Users',d.totalRegisteredUsers],['Active Users',d.totalActiveUsers],['Beneficiaries',d.totalUsersSuccessfullyClaimed],['Successful Claims',d.totalSuccessfulClaims],['Cancelled Claims',d.totalCancelledClaims],['Collections per Beneficiary',d.totalUsersSuccessfullyClaimed?d.totalSuccessfulClaims/d.totalUsersSuccessfullyClaimed:null]]);
         bars('02 Participation Analysis',[{name:'Providers',offered:d.totalProviders,collected:d.activeProviders},{name:'Receivers',offered:d.totalReceivers,collected:d.activeReceivers},{name:'All Users',offered:d.totalRegisteredUsers,collected:d.totalActiveUsers}].filter(r=>Number.isFinite(r.offered)&&Number.isFinite(r.collected)));
-        table('Participation Details',[{role:'Providers',total:d.totalProviders,active:d.activeProviders},{role:'Receivers',total:d.totalReceivers,active:d.activeReceivers}],r=>({Role:r.role,Registered:fmt(r.total),Active:fmt(r.active)}));
+        table('Top 10 Food Providers (by offered portions)',d.providerRanking?.slice(0,10),r=>({Rank:r.rank,Provider:r.name,Listings:r.listings,Offered:r.offered,Collected:r.collected}));
+        table('Top 10 Food Receivers (by successful claims)',d.receiverRanking?.slice(0,10),r=>({Rank:r.rank,Receiver:r.name,Successful:r.successful_claims,Cancelled:r.cancelled_claims}));
     }else if(kind==='location-activity'){
         const rows=d.mostPickUpLocation||[];
         const offered=rows.reduce((s:number,r:any)=>s+Number(r.pax_offered||0),0);
@@ -532,7 +534,7 @@ function createPDFDocument(
         doc.text(label, margin, y);
         y += 6;
         doc.setFont('helvetica', 'normal');
-        doc.setTextColor(70, 80, 74);
+        doc.setTextColor(30, 35, 32);
         const lines = doc.splitTextToSize(String(value), contentWidth) as string[];
         for (const line of lines) {
             checkPageSpace(6);
@@ -553,12 +555,17 @@ function createPDFDocument(
             const values = [item.finding,item.recommendation,item.expected_impact,item.follow_up_indicators];
             const height = values.reduce((sum,value)=>sum+(value?doc.splitTextToSize(String(value),contentWidth).length*5+10:0),0);
             checkPageSpace(Math.min(height, pageHeight-45));
-            analysisParagraph('Key Finding ' + (index + 1), item.finding);
+            checkPageSpace(18);
+            doc.setFillColor(...darkGreen); doc.rect(margin,y-5,contentWidth,9,'F');
+            doc.setFontSize(10); doc.setFont('helvetica','bold'); doc.setTextColor(255,255,255);
+            doc.text(String(index+1).padStart(2,'0')+' - '+(item.title||'Finding'),margin+3,y+1); y+=10;
+            analysisParagraph('Key Finding', item.finding);
             analysisParagraph('Strategic Recommendation', item.recommendation);
             analysisParagraph('Expected Impact', item.expected_impact);
             analysisParagraph('Suggested Follow-up Indicators', item.follow_up_indicators);
         }
-        analysisParagraph('Overall Conclusion', reportData.conclusion);
+        checkPageSpace(30); heading('Overall Conclusion');
+        analysisParagraph('Management Priority', reportData.conclusion);
         if(kind==='waste-reduction') analysisParagraph('Sustainability Contribution','Supports SDG 2 (Zero Hunger) through food redistribution and SDG 12 (Responsible Consumption and Production) through surplus resource utilisation. These are potential contributions, not verified SDG outcomes.');
         analysisParagraph('Data Limitations', reportData.dataLimitations);
     }

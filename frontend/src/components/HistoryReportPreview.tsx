@@ -94,7 +94,7 @@ const HistoryReportPreview = ({
                 <MetricCard label="Average Pickup Duration" value={reportData.averagePickUpDuration} />
             </div>
 
-            <Section title="Dietary Preferences">
+            <Section title="Dietary & Food Tags">
                 {reportData.dietary_preferences?.length > 0 ? (
                     <div className="border border-gray-200 rounded-lg overflow-hidden">
                         <table className="w-full text-sm">
@@ -212,8 +212,10 @@ const HistoryReportPreview = ({
             {reportType === 'summary' && reportData.weeklyDistribution?.length > 0 && <AnalyticsTable title="Weekly Distribution" rows={reportData.weeklyDistribution} />}
             {reportType === 'food-listings' && reportData.distributionTiming?.length > 0 && <AnalyticsTable title="Distribution Timing" rows={reportData.distributionTiming} />}
             {reportType === 'food-listings' && reportData.foodTypePerformance?.length > 0 && <AnalyticsTable title="Food Type Performance" rows={reportData.foodTypePerformance} />}
+            {reportType === 'user-activity' && reportData.providerRanking?.length > 0 && <AnalyticsTable title="Food Provider Ranking" rows={reportData.providerRanking} />}
+            {reportType === 'user-activity' && reportData.receiverRanking?.length > 0 && <AnalyticsTable title="Food Receiver Ranking" rows={reportData.receiverRanking} />}
             {Array.isArray(reportData.keyFindingsAndRecommendations) && <Section title="Key Findings & Recommendations">
-                <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="font-semibold">{item.finding}</p><p><strong>Strategic Recommendation:</strong> {item.recommendation}</p><p><strong>Expected Impact:</strong> {item.expected_impact}</p>{item.follow_up_indicators && <p><strong>Suggested Follow-up Indicators:</strong> {item.follow_up_indicators}</p>}</div>)}</div>
+                <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="bg-[#1F4E3A] text-white rounded px-3 py-2 font-semibold">{index+1}. {item.title || "Finding"}</p><p>{item.finding}</p><p><strong>Strategic Recommendation:</strong> {item.recommendation}</p><p><strong>Expected Impact:</strong> {item.expected_impact}</p>{item.follow_up_indicators && <p><strong>Suggested Follow-up Indicators:</strong> {item.follow_up_indicators}</p>}</div>)}</div>
                 <p className="mt-4 text-sm font-medium">Overall Conclusion: {reportData.conclusion}</p>
                 <p className="mt-2 text-xs text-gray-500">{reportData.dataLimitations}</p>
             </Section>}

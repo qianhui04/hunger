@@ -180,13 +180,13 @@ class ReportModel {
         // total number of active users within time range
         const { data: claims, error: claimsError } = await supabase
             .from('claims')
-            .select('user_uid')
+            .select('user_uid, status')
             .gte('claimed_at', start)
             .lt('claimed_at', end);
 
         const activeReceivers = new Set((claims || []).map(claim => claim.user_uid));
         const { data: posted, error: postedError } = await supabase
-            .from('food_listings').select('host_uid').gte('created_at', start).lt('created_at', end);
+            .from('food_listings').select('host_uid, pax_total, claims(id, checked_in, status)').gte('created_at', start).lt('created_at', end);
         if (postedError) throw postedError;
         const activeProviders = new Set((posted || []).map(row => row.host_uid));
         const activeUsers = new Set([...activeReceivers, ...activeProviders]).size;
@@ -249,7 +249,32 @@ class ReportModel {
 
         if (cancelledClaimsError) throw cancelledClaimsError;
 
+        const ids = [...new Set([...activeProviders, ...activeReceivers, ...(usersClaimed || []).map(r=>r.user_uid)])].filter(Boolean);
+        const names = new Map();
+        for(let i=0;i<ids.length;i+=100){
+            const {data,error}=await supabase.from('users').select('uid,name').in('uid',ids.slice(i,i+100));
+            if(error) throw error;
+            for(const row of data||[]) names.set(row.uid,row.name);
+        }
+        const providers=new Map(), receivers=new Map();
+        for(const row of posted||[]){
+            const item=providers.get(row.host_uid)||{name:names.get(row.host_uid)||'Unavailable name',listings:0,offered:0,collected:0};
+            item.listings++; item.offered+=Number(row.pax_total)||0;
+            item.collected+=(row.claims||[]).filter(c=>c.checked_in===true&&c.status==='completed').length;
+            providers.set(row.host_uid,item);
+        }
+        for(const row of claims||[]){
+            const item=receivers.get(row.user_uid)||{name:names.get(row.user_uid)||'Unavailable name',successful_claims:0,cancelled_claims:0};
+            if(row.status==='cancelled')item.cancelled_claims++;
+            receivers.set(row.user_uid,item);
+        }
+        for(const row of usersClaimed||[]){
+            const item=receivers.get(row.user_uid)||{name:names.get(row.user_uid)||'Unavailable name',successful_claims:0,cancelled_claims:0};
+            item.successful_claims++; receivers.set(row.user_uid,item);
+        }
         return {
+            providerRanking:[...providers.values()].sort((a,b)=>b.offered-a.offered||b.listings-a.listings).map((r,i)=>({rank:i+1,...r})),
+            receiverRanking:[...receivers.values()].sort((a,b)=>b.successful_claims-a.successful_claims).map((r,i)=>({rank:i+1,...r})),
             totalRegisteredUsers: count ?? 0,
             totalActiveUsers: activeUsers,
             activeProviders: activeProviders.size,
