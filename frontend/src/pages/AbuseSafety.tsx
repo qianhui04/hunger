@@ -714,27 +714,61 @@ export function AbuseSafety() {
 
             {/* Overview Statistics */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-                <div className="bg-white rounded-xl px-4 py-3 border border-gray-200 shadow-sm flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="text-sm font-medium text-gray-500 flex items-center gap-2"><MessageSquare size={16} />Total Tickets</p>
-                        <p className="text-xs text-gray-400 mt-1">All aggregated abuse tickets</p>
+
+                {/* Total Tickets */}
+                <div className="bg-white rounded-xl p-5 border border-gray-200 shadow-sm">
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium text-gray-500">
+                            Total Tickets
+                        </p>
+                        <MessageSquare size={20} className="text-gray-400" />
                     </div>
-                    <p className="text-3xl font-semibold text-gray-900 shrink-0">{ticketStatistics.totalTickets}</p>
+
+                    <p className="text-3xl font-semibold text-gray-900 mt-3">
+                        {ticketStatistics.totalTickets}
+                    </p>
+
+                    <p className="text-xs text-gray-400 mt-1">
+                        All aggregated abuse tickets
+                    </p>
                 </div>
-                <div className="bg-white rounded-xl px-4 py-3 border border-amber-200 shadow-sm flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="text-sm font-medium text-amber-700 flex items-center gap-2"><AlertTriangle size={16} />Unresolved Tickets</p>
-                        <p className="text-xs text-gray-400 mt-1">Waiting for admin review</p>
+
+                {/* Unresolved Tickets */}
+                <div className="bg-white rounded-xl p-5 border border-amber-200 shadow-sm">
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium text-amber-700">
+                            Unresolved Tickets
+                        </p>
+                        <AlertTriangle size={20} className="text-amber-500" />
                     </div>
-                    <p className="text-3xl font-semibold text-amber-700 shrink-0">{ticketStatistics.unresolvedTickets}</p>
+
+                    <p className="text-3xl font-semibold text-amber-700 mt-3">
+                        {ticketStatistics.unresolvedTickets}
+                    </p>
+
+                    <p className="text-xs text-gray-400 mt-1">
+                        Waiting for admin review
+                    </p>
                 </div>
-                <div className="bg-white rounded-xl px-4 py-3 border border-green-200 shadow-sm flex items-center justify-between gap-3">
-                    <div className="min-w-0">
-                        <p className="text-sm font-medium text-green-700 flex items-center gap-2"><Eye size={16} />Resolved Tickets</p>
-                        <p className="text-xs text-gray-400 mt-1">Tickets reviewed and resolved</p>
+
+                {/* Resolved Tickets */}
+                <div className="bg-white rounded-xl p-5 border border-green-200 shadow-sm">
+                    <div className="flex items-center justify-between">
+                        <p className="text-sm font-medium text-green-700">
+                            Resolved Tickets
+                        </p>
+                        <Eye size={20} className="text-green-600" />
                     </div>
-                    <p className="text-3xl font-semibold text-green-700 shrink-0">{ticketStatistics.resolvedTickets}</p>
+
+                    <p className="text-3xl font-semibold text-green-700 mt-3">
+                        {ticketStatistics.resolvedTickets}
+                    </p>
+
+                    <p className="text-xs text-gray-400 mt-1">
+                        Tickets reviewed and resolved
+                    </p>
                 </div>
+
             </div>
 
             {/* Primary Workspace Dual Columns Split (FR: Review Submitted Abuse Reports View) */}
