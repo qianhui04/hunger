@@ -15,9 +15,9 @@ function buildReportInsights(type, data) {
         const low=ranked[0], high=ranked[ranked.length-1];
         if (high.rate-low.rate >= 10) {
             const finding = low.name+' recorded '+low.collected+' of '+low.offered+' portions collected ('+low.rate+'%), compared with '+high.rate+'% at '+high.name+'. The weighted rate across comparable '+label+' was '+average+'%.';
-            if (low.offered >= meanSupply && low.rate < average) add(finding+' '+(low.offered-low.collected)+' portions were not recorded as collected at generation time.',
-                'Review the quantity allocated to '+low.name+'. Compare completed distributions of similar size before trialling smaller batches or different pickup arrangements.',
-                'Smaller, better matched batches may reduce uncollected portions without unnecessarily limiting access to food.',follow);
+            if (low.offered >= meanSupply && low.rate < average && label === 'completed location distributions' && low.ended_distributions >= 3 && low.rate < 70) add(finding+' '+(low.offered-low.collected)+' portions were not recorded as collected at generation time.',
+                'Gradually reduce food allocation per distribution at '+low.name+' based on observed collection volumes. Monitor successful collections and retain sufficient supply to avoid limiting access.',
+                'Reducing excess allocation may minimise uncollected surplus and free food for other locations, provided collection volumes and access are maintained.',follow);
             else add(finding,'Compare pickup arrangements and food availability at '+low.name+' with '+high.name+' before changing supply.',
                 'Identifying differences between distributions may help improve collection performance without assuming that lower collection means lower demand.',follow);
         }
@@ -47,7 +47,7 @@ function buildReportInsights(type, data) {
     } else if(type==='location-activity') {
         const groups=(data.mostPickUpLocation||[]).map(g=>({name:g.pickup_location,offered:g.pax_offered,collected:g.pax_distributed}));
         overall(groups.reduce((s,g)=>s+Number(g.offered||0),0),groups.reduce((s,g)=>s+Number(g.collected||0),0));
-        compare(groups,'locations');
+        compare((data.mostPickUpLocation||[]).filter(g=>g.ended_distributions>=3).map(g=>({name:g.pickup_location,offered:g.ended_offered,collected:g.ended_collected,ended_distributions:g.ended_distributions})),'completed location distributions');
     } else if(type==='user-activity') {
         if(data.totalActiveUsers>0) {
             const rate=pct(data.activeReceivers,data.totalReceivers);
@@ -62,6 +62,6 @@ function buildReportInsights(type, data) {
     }
     if(!rows.length) add('Insufficient activity data to establish a reliable finding.','Collect more operational records before drawing conclusions.','A broader evidence base may improve the reliability of future assessments.','Data coverage; reporting period; recorded activity');
     return {keyFindingsAndRecommendations:rows,conclusion:rows.map(r=>r.finding).join(' ')+' Evaluate proposed actions in subsequent comparable reporting periods.',
-    dataLimitations:'Malaysia time (UTC+8). Listing-based rates use listings created in the period and recorded outcomes at generation time; open distributions may be incomplete. Collection-date metrics use check-in dates. Registered user totals are current, not historical. Comparisons use provisional screening thresholds of 20 offered portions, 10 percentage points and 85% fulfilment; participation below 50% is an exploratory flag, not a validated target. Partial weeks and unequal exposure may affect comparisons. One completed checked-in claim represents one portion; food weight is estimated at 0.4 kg per portion. Collection does not establish food insecurity, unmet demand or measured waste reduction. Recommendations are proposed actions, not demonstrated impacts.'};
+    dataLimitations:'Malaysia time (UTC+8). Listing-based rates use listings created in the period and recorded outcomes at generation time; open distributions may be incomplete. Collection-date metrics use check-in dates. Registered user totals are current, not historical. Comparisons use provisional screening thresholds of 20 offered portions, 10 percentage points and 85% fulfilment; location supply reduction additionally requires at least three ended non-suspended distributions per compared location and fulfilment below 70%; participation below 50% is an exploratory flag, not a validated target. Partial weeks and unequal exposure may affect comparisons. One completed checked-in claim represents one portion; food weight is estimated at 0.4 kg per portion. Collection does not establish food insecurity, unmet demand or measured waste reduction. Recommendations are proposed actions, not demonstrated impacts.'};
 }
 module.exports=buildReportInsights;

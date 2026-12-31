@@ -272,6 +272,8 @@ class ReportModel {
                 pax_remaining, 
                 pax_total,
                 pickup_location,
+                pickup_end,
+                status,
                 claims (id, checked_in, status)
                 `)
             .gte('created_at', start)

@@ -155,9 +155,14 @@ exports.getLocationActivityReport = async ({ startDate, endDate }, supabase) => 
         for (const listing of location_activity.mostPickUpLocation || []) {
             const name = (listing.pickup_location || 'Unknown location').trim();
             const key = name.toLowerCase();
-            const row = groups.get(key) || { pickup_location: name, pax_offered: 0, pax_distributed: 0 };
+            const row = groups.get(key) || { pickup_location: name, pax_offered: 0, pax_distributed: 0, ended_distributions: 0, ended_offered: 0, ended_collected: 0 };
             row.pax_offered += Number(listing.pax_total) || 0;
             row.pax_distributed += (listing.claims || []).filter(c => c.checked_in === true && c.status === 'completed').length;
+            if (listing.pickup_end && new Date(listing.pickup_end).getTime() <= Date.now() && listing.status !== 'suspended') {
+                row.ended_distributions++;
+                row.ended_offered += Number(listing.pax_total) || 0;
+                row.ended_collected += (listing.claims || []).filter(c => c.checked_in === true && c.status === 'completed').length;
+            }
             groups.set(key, row);
         }
         const mostPickUpLocation = [...groups.values()].map(row => ({
