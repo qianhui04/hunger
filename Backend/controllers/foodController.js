@@ -7,7 +7,7 @@ const handleError = (res, error, fallbackMessage, statusCode = 500) => {
 
     return res.status(statusCode).json({
         success: false,
-        error: error?.message || fallbackMessage
+        error: fallbackMessage
     });
 };
 
@@ -58,7 +58,7 @@ exports.updateStatus = async (req, res) => {
         const { id } = req.params;
         const { status } = req.body;
 
-        if (!status) {
+        if (typeof status !== 'string' || !status.trim()) {
             return res.status(400).json({
                 success: false,
                 error: "Missing updated status field in request body."
@@ -92,7 +92,7 @@ exports.updateStatus = async (req, res) => {
             const currentTime = Date.now();
             const paxRemaining = listing.pax_remaining;
 
-            if (pickupEndTime <= currentTime) {
+            if (!Number.isFinite(pickupEndTime) || pickupEndTime <= currentTime) {
                 return res.status(403).json({
                     success: false,
                     error: "This listing cannot be unhidden because the pickup period has ended."
@@ -113,6 +113,7 @@ exports.updateStatus = async (req, res) => {
             targetStatus
         );
 
+        if (!data) return res.status(409).json({success:false,error:'Listing is deleted, suspended, unavailable or no longer eligible for this change.'});
         return res.status(200).json({
             success: true,
             message: "Listing visibility updated successfully.",
@@ -133,6 +134,8 @@ exports.suspendListing = async (req, res) => {
     try {
         const { id } = req.params;
 
+        const listing = await FoodListingModel.getListingForStatusUpdate(id);
+        if (!listing) return res.status(404).json({success:false,error:'Food listing not found or deleted.'});
         const data = await FoodListingModel.suspendListing(id);
 
         return res.status(200).json({
@@ -200,11 +203,12 @@ exports.deleteListing = async (req, res) => {
     try {
         const { id } = req.params;
 
-        await FoodListingModel.delete(id);
+        const deleted = await FoodListingModel.delete(id);
+        if (!deleted) return res.status(409).json({success:false,error:'Listing not found, already deleted or changed. Refresh and try again.'});
 
         return res.status(200).json({
             success: true,
-            message: "Listing permanently expunged from the system database."
+            message: "Food listing removed. Historical records are retained."
         });
 
     } catch (error) {

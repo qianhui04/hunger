@@ -64,7 +64,7 @@ export function FoodListings() {
 
   const handleRemoveListing = async (id: string) => {
     if (!window.confirm(
-      "Are you sure you want to permanently delete this food listing? This action cannot be undone."
+      "Are you sure you want to delete this food listing? It will be removed from active listings, while historical records will be retained."
     )) {
       return;
     }
@@ -375,7 +375,7 @@ export function FoodListings() {
                           )}
 
                           <button
-                            title='Delete Permanently'
+                            title='Delete Food Listing'
                             onClick={(event) => { event.stopPropagation(); handleRemoveListing(listing.id) }}
                             className="p-2 text-[#D32F2F] hover:bg-[#FFEBEE] rounded-lg transition-colors"
                           >

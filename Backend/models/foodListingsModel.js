@@ -1,12 +1,22 @@
 // models/foodListingModel.js
 const supabase = require('../config/supabase');
 
+async function readAll(buildQuery) {
+    const rows = [];
+    const size = 500;
+    for (let offset = 0; ; offset += size) {
+        const {data,error} = await buildQuery().range(offset,offset+size-1);
+        if(error) throw error;
+        rows.push(...(data||[]));
+        if(!data || data.length<size) return rows;
+    }
+}
 class FoodListingModel {
     /**
      * Fetches all food listings with joined user profile details
      */
     static async getAll() {
-        const { data, error } = await supabase
+        return readAll(() => supabase
             .from('food_listings')
             .select(`
             *,
@@ -15,10 +25,7 @@ class FoodListingModel {
             )
         `)
             .is('deleted_at', null)
-            .order('created_at', { ascending: false });
-
-        if (error) throw error;
-        return data || [];
+            .order('created_at', { ascending: false }).order('id', { ascending: true }));
     }
 
     static async getById(id) {
@@ -40,7 +47,7 @@ class FoodListingModel {
       )
     `)
             .eq('id', id)
-            .single();
+            .maybeSingle();
 
         if (error) throw error;
         return data;
@@ -49,11 +56,12 @@ class FoodListingModel {
     static async getListingForStatusUpdate(id) {
         const { data, error } = await supabase
             .from('food_listings')
-            .select('pickup_end, pax_remaining')
+            .select('pickup_end, pax_remaining, status')
             .eq('id', id)
+            .is('deleted_at', null)
             .single();
 
-        if (error) return null;
+        if (error) throw error;
         return data;
     }
 
@@ -64,12 +72,14 @@ class FoodListingModel {
             );
         }
 
-        const { data, error } = await supabase
+        let query = supabase
             .from('food_listings')
             .update({ status })
             .eq('id', id)
             .neq('status', 'suspended')
-            .select();
+            .is('deleted_at', null);
+        if (status === 'available') query = query.gt('pickup_end', new Date().toISOString()).gt('pax_remaining', 0);
+        const {data,error} = await query.select();
 
         if (error) throw error;
 
@@ -94,7 +104,7 @@ class FoodListingModel {
     }
 
     static async getClaimsByListingId(listingId) {
-        const { data, error } = await supabase
+        return readAll(() => supabase
             .from('claims')
             .select(`
             id,
@@ -120,23 +130,24 @@ class FoodListingModel {
     }
 
     static async delete(id) {
+        const listing = await this.getListingForStatusUpdate(id);
+        if (!listing) return false;
         const { data, error } = await supabase
             .from('food_listings')
             .update({
-                status: 'not_available',
+                status: listing.status === 'suspended' ? 'suspended' : 'not_available',
                 deleted_at: new Date().toISOString()
             })
             .eq('id', id)
             .is('deleted_at', null)
+            .eq('status', listing.status)
             .select('id')
             .maybeSingle();
 
         if (error) throw error;
 
         if (!data) {
-            throw new Error(
-                'Food listing not found or has already been deleted.'
-            );
+            return false;
         }
 
         return true;

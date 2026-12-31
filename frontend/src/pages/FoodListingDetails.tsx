@@ -24,6 +24,7 @@ interface FoodListing {
     pickup_end: string;
     image_url: string | null;
     status: string;
+    deleted_at?: string | null;
     created_at: string;
     short_description: string | null;
     dietary_preferences: string[];
@@ -104,7 +105,7 @@ export function FoodListingDetails() {
                 }
 
                 if (!result) {
-                    setErrorMessage('This food listing could not be found. It may have been deleted.Food listing not found.');
+                    setErrorMessage('This food listing could not be found. It may have been deleted.');
                     return;
                 }
 
@@ -226,7 +227,7 @@ export function FoodListingDetails() {
         );
     }
 
-    const isAvailable = listing.status.toLowerCase() === 'available';
+    const isAvailable = !listing.deleted_at && listing.status.toLowerCase() === 'available';
 
     return (
         <div className="min-h-screen bg-gray-50 p-4 md:p-8">
@@ -514,7 +515,7 @@ export function FoodListingDetails() {
 
                                 <Button
                                     onClick={handleSuspendListing}
-                                    disabled={listing.status === 'suspended' || suspending}
+                                    disabled={!!listing.deleted_at || listing.status === 'suspended' || suspending}
                                     title='Permanently suspend the food listing for policy violations.'
                                     variant={listing.status === 'suspended' ? 'secondary' : 'destructive'}
                                 >

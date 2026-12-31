@@ -126,7 +126,7 @@ export function FoodListingClaims() {
 
     const totalClaims = claims.length;
     const checkedInCount = claims.filter(
-        claim => claim.checked_in
+        claim => claim.checked_in === true && claim.status === 'completed'
     ).length;
     const notCheckedInCount = totalClaims - checkedInCount;
 
