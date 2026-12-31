@@ -217,8 +217,8 @@ const HistoryReportPreview = ({
             {reportType === 'waste-reduction' && renderWasteReduction()}
 
             {Array.isArray(reportData.keyFindingsAndRecommendations) && <Section title="Key Findings & Recommendations">
-                <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="font-semibold">{item.finding}</p><p>Recommendation: {item.recommendation}</p><p>Expected impact: {item.expected_impact}</p></div>)}</div>
-                <p className="mt-4 text-sm font-medium">Conclusion: {reportData.conclusion}</p>
+                <div className="space-y-3">{reportData.keyFindingsAndRecommendations.map((item: any, index: number) => <div key={index} className="rounded-lg border border-gray-200 p-4 space-y-2 text-sm"><p className="font-semibold">{item.finding}</p><p><strong>Strategic Recommendation:</strong> {item.recommendation}</p><p><strong>Expected Impact:</strong> {item.expected_impact}</p>{item.follow_up_indicators && <p><strong>Suggested Follow-up Indicators:</strong> {item.follow_up_indicators}</p>}</div>)}</div>
+                <p className="mt-4 text-sm font-medium">Overall Conclusion: {reportData.conclusion}</p>
                 <p className="mt-2 text-xs text-gray-500">{reportData.dataLimitations}</p>
             </Section>}
             {![

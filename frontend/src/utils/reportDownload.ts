@@ -409,7 +409,7 @@ function createPDFDocument(
         y += 8;
     }
 
-    Object.entries(reportData).forEach(([key, value]) => {
+    Object.entries(reportData).filter(([key]) => !['keyFindingsAndRecommendations', 'conclusion', 'dataLimitations'].includes(key)).forEach(([key, value]) => {
         if (
             Array.isArray(value) &&
             value.length > 0 &&
@@ -488,6 +488,41 @@ function createPDFDocument(
             y = separatorY + 5;
         }
     });
+
+    function analysisParagraph(label: string, value: unknown) {
+        if (value == null || value === '') return;
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(10);
+        checkPageSpace(15);
+        doc.setTextColor(31, 78, 58);
+        doc.text(label, margin, y);
+        y += 6;
+        doc.setFont('helvetica', 'normal');
+        doc.setTextColor(70, 80, 74);
+        const lines = doc.splitTextToSize(String(value), contentWidth) as string[];
+        for (const line of lines) {
+            checkPageSpace(6);
+            doc.text(line, margin, y);
+            y += 5;
+        }
+        y += 4;
+    }
+    if (Array.isArray(reportData.keyFindingsAndRecommendations)) {
+        checkPageSpace(22);
+        doc.setFont('helvetica', 'bold');
+        doc.setFontSize(14);
+        doc.setTextColor(31, 78, 58);
+        doc.text('Key Findings & Recommendations', margin, y);
+        y += 9;
+        for (const [index, item] of reportData.keyFindingsAndRecommendations.entries()) {
+            analysisParagraph('Key Finding ' + (index + 1), item.finding);
+            analysisParagraph('Strategic Recommendation', item.recommendation);
+            analysisParagraph('Expected Impact', item.expected_impact);
+            analysisParagraph('Suggested Follow-up Indicators', item.follow_up_indicators);
+        }
+        analysisParagraph('Overall Conclusion', reportData.conclusion);
+        analysisParagraph('Data Limitations', reportData.dataLimitations);
+    }
 
     const totalPages = doc.getNumberOfPages();
 
