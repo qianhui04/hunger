@@ -53,7 +53,7 @@ router.get('/reports', async (req, res) => {
         return res.status(200).json({
             success: true,
             reportType: type,
-            data: { ...data, ...buildReportInsights(type, data) }
+            data: { ...data, ...buildReportInsights(type, data), generatedBy: req.adminProfile.name || req.adminProfile.email || 'Administrator' }
         });
 
     } catch (error) {

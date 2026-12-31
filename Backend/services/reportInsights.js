@@ -61,7 +61,21 @@ function buildReportInsights(type, data) {
         if(data.totalPaxSuccessfullyServed>0) add(data.totalPaxSuccessfullyServed+' portions were collected during the period, equivalent to an estimated '+data.estimatedFoodSavedKg+' kg using 0.4 kg per portion.','Track recovered portions over comparable periods and collect actual surplus and discarded food weights where feasible.','Measured weights may distinguish successful redistribution from actual waste reduction and strengthen evidence for sustainability evaluation.','Estimated food saved (kg); collected portions; collection rate');
     }
     if(!rows.length) add('Insufficient activity data to establish a reliable finding.','Collect more operational records before drawing conclusions.','A broader evidence base may improve the reliability of future assessments.','Data coverage; reporting period; recorded activity');
-    return {keyFindingsAndRecommendations:rows,conclusion:rows.map(r=>r.finding).join(' ')+' Evaluate proposed actions in subsequent comparable reporting periods.',
-    dataLimitations:'Malaysia time (UTC+8). Listing-based rates use listings created in the period and recorded outcomes at generation time; open distributions may be incomplete. Collection-date metrics use check-in dates. Registered user totals are current, not historical. Comparisons use provisional screening thresholds of 20 offered portions, 10 percentage points and 85% fulfilment; location supply reduction additionally requires at least three ended non-suspended distributions per compared location and fulfilment below 70%; participation below 50% is an exploratory flag, not a validated target. Partial weeks and unequal exposure may affect comparisons. One completed checked-in claim represents one portion; food weight is estimated at 0.4 kg per portion. Collection does not establish food insecurity, unmet demand or measured waste reduction. Recommendations are proposed actions, not demonstrated impacts.'};
+    const conclusions = {
+        summary: 'Use the recorded supply and collection performance to prioritise future distribution planning. Evaluate changes over comparable reporting periods.',
+        'food-listings': 'Use food type and pickup period performance to guide future supply and scheduling decisions. Monitor collection outcomes after any changes.',
+        'user-activity': 'Use participation and successful collection records to guide campus engagement and evaluate service reach.',
+        'location-activity': 'Base location allocation decisions on repeated completed distributions and monitor collection outcomes after any adjustments.',
+        'waste-reduction': 'Track food recovery and collection efficiency over time. Actual waste measurements are needed to establish environmental impact.'
+    };
+    const limits = {
+        summary: 'Listing-based outcomes are recorded at generation time; open distributions may be incomplete. Partial weeks are not directly comparable.',
+        'food-listings': 'Pickup periods use scheduled pickup start. Open distributions may be incomplete. Comparisons require at least 20 offered portions per group.',
+        'user-activity': 'Registered totals are current, not historical. Participation below 50% is an exploratory flag. Claim counts do not establish food insecurity.',
+        'location-activity': 'Location names are grouped by exact normalised text. Supply reduction requires at least three ended non-suspended distributions per compared location, at least 20 portions and fulfilment below 70%.',
+        'waste-reduction': 'Food recovery uses actual check-in dates; collection rates use the selected listing cohort. Estimated food weight is not measured waste reduction.'
+    };
+    return {keyFindingsAndRecommendations:rows,conclusion:conclusions[type]||'Monitor recorded outcomes before making changes.',
+    dataLimitations:'Malaysia time (UTC+8). '+(limits[type]||'')+' One completed checked-in claim represents one portion. Food weight, where shown, is estimated at 0.4 kg per portion. Comparative thresholds are provisional, not official targets. Recommendations describe potential improvements.'};
 }
 module.exports=buildReportInsights;
