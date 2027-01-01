@@ -1,8 +1,8 @@
 import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { authFetch } from '../lib/authFetch';
-import { useState, useEffect, useRef } from 'react';
-import { Trophy, TrendingUp, Ban, User, Search, Calendar } from 'lucide-react';
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from 'recharts';
+import { useState, useEffect } from 'react';
+import { Trophy, TrendingUp, Ban, User, Search } from 'lucide-react';
+import { MonthlyActivityChart, type TrendByYear } from '../components/MonthlyActivityChart';
 import { useNavigate } from 'react-router-dom';
 import Pagination from '../components/Pagination';
 
@@ -30,7 +30,7 @@ interface UserActivityResponse {
 
   users: UserActivityRecord[];
 
-  monthlyActivityByYear?: Record<string, NonNullable<UserActivityResponse['monthlyActivity']>>;
+  monthlyActivityByYear?: TrendByYear;
   monthlyActivity?: {
     month: string;
     foodListed: number;
@@ -52,28 +52,7 @@ export function UserActivity() {
       totalClaims: 0,
       totalRestrictedUsers: 0
     });
-  const [activityData, setActivityData] = useState<UserActivityResponse['monthlyActivity']>([]);
-  const currentYear = String(new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear());
-  const [selectedYear, setSelectedYear] = useState(currentYear);
-  const [yearPickerOpen, setYearPickerOpen] = useState(false);
-  const yearPickerRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!yearPickerOpen) return;
-    const closeOutside = (event: PointerEvent) => {
-      if (!yearPickerRef.current?.contains(event.target as Node)) setYearPickerOpen(false);
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === 'Escape') setYearPickerOpen(false);
-    };
-    document.addEventListener('pointerdown', closeOutside);
-    document.addEventListener('keydown', closeOnEscape);
-    return () => {
-      document.removeEventListener('pointerdown', closeOutside);
-      document.removeEventListener('keydown', closeOnEscape);
-    };
-  }, [yearPickerOpen]);
-  const [activityByYear, setActivityByYear] = useState<NonNullable<UserActivityResponse['monthlyActivityByYear']>>({});
-  const years = Array.from(new Set([currentYear, ...Object.keys(activityByYear)])).sort((a,b) => Number(b)-Number(a));
+  const [activityByYear, setActivityByYear] = useState<TrendByYear>({});
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
   const navigate = useNavigate();
@@ -105,7 +84,6 @@ export function UserActivity() {
         }
       );
 
-      setActivityData(data.monthlyActivity || []);
       setActivityByYear(data.monthlyActivityByYear || {});
 
     } catch (err) {
@@ -314,45 +292,7 @@ export function UserActivity() {
         </div>
       </div>
 
-      {/* Activity Trend Chart */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-          <h2 className="text-lg font-semibold text-[#212121]">Monthly User Activity Trend</h2>
-          <div className="relative" ref={yearPickerRef}>
-            <button type="button" onClick={() => setYearPickerOpen(open => !open)}
-              className="inline-flex items-center gap-2 text-sm text-gray-500 hover:text-[#2E7D32] transition-colors"
-              aria-label="Select activity year" aria-expanded={yearPickerOpen}>
-              <Calendar size={17} />
-              <span>{selectedYear}</span>
-            </button>
-            {yearPickerOpen && (
-              <div className="absolute right-0 top-full mt-2 z-50 w-[200px] rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
-                <div className="grid grid-cols-3 gap-1 max-h-[116px] overflow-y-auto">
-                  {years.map(year => (
-                    <button key={year} type="button" aria-pressed={year === selectedYear}
-                      onClick={() => { setSelectedYear(year); setYearPickerOpen(false); }}
-                      className={`rounded-md px-2 py-2 text-sm font-medium transition-colors ${year === selectedYear ? 'bg-[#2E7D32] text-white' : 'text-gray-700 hover:bg-green-50 hover:text-[#2E7D32]'}`}>
-                      {year}
-                    </button>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-        </div>
-        <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={activityByYear[selectedYear] ?? (selectedYear === currentYear ? activityData : [])}>
-            <CartesianGrid strokeDasharray="3 3" stroke="#F1F8E9" />
-            <XAxis dataKey="month" stroke="#9E9E9E" />
-            <YAxis stroke="#9E9E9E" />
-            <Tooltip
-              contentStyle={{ backgroundColor: 'white', border: '1px solid #E0E0E0', borderRadius: '8px' }}
-            />
-            <Bar dataKey="foodListed" fill="#2E7D32" radius={[8, 8, 0, 0]} name="Providers" />
-            <Bar dataKey="foodClaimed" fill="#66BB6A" radius={[8, 8, 0, 0]} name="Claimers" />
-          </BarChart>
-        </ResponsiveContainer>
-      </div>
+      <MonthlyActivityChart activityByYear={activityByYear} mode="users" />
 
       {/* User Rankings */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100">

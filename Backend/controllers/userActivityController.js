@@ -49,17 +49,28 @@ exports.getUserActivity = async (req, res) => {
             return [malaysia.getUTCFullYear(), malaysia.getUTCMonth()];
         };
         const currentYear = yearMonth(new Date())[0];
-        const byYear = {};
-        const ensureYear = year => byYear[year] ||= months.map(month => ({month, foodListed: 0, foodClaimed: 0}));
+        const buckets = {};
+        const ensureYear = year => buckets[year] ||= months.map(month => ({
+            month, foodListed: 0, foodClaimed: 0, providers: new Set(), receivers: new Set()
+        }));
         ensureYear(currentYear);
         for (const listing of listings) {
             const date = yearMonth(listing.created_at);
-            if (date) ensureYear(date[0])[date[1]].foodListed++;
+            if (!date) continue;
+            const bucket = ensureYear(date[0])[date[1]];
+            bucket.foodListed++;
+            if (listing.host_uid) bucket.providers.add(listing.host_uid);
         }
         for (const claim of claims) {
-            const date = yearMonth(claim.checkin_at);
-            if (date) ensureYear(date[0])[date[1]].foodClaimed++;
+            const claimed = yearMonth(claim.claimed_at);
+            if (claimed && claim.user_uid) ensureYear(claimed[0])[claimed[1]].receivers.add(claim.user_uid);
+            const picked = yearMonth(claim.checkin_at);
+            if (picked && claim.checked_in === true && claim.status === 'completed') ensureYear(picked[0])[picked[1]].foodClaimed++;
         }
+        const byYear = Object.fromEntries(Object.entries(buckets).map(([year, rows]) => [year, rows.map(row => ({
+            month: row.month, foodListed: row.foodListed, foodClaimed: row.foodClaimed,
+            activeProviders: row.providers.size, activeReceivers: row.receivers.size
+        }))]));
         const monthlyActivity = byYear[currentYear];
 
         return res.status(200).json({

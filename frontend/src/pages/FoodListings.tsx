@@ -1,3 +1,4 @@
+import { MonthlyActivityChart, type TrendByYear } from '../components/MonthlyActivityChart';
 import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import { authFetch } from '../lib/authFetch';
 import { useState, useEffect } from 'react';
@@ -19,6 +20,22 @@ const statusStyles: Record<StatusKey, { bg: string; text: string; label: string 
 const fallbackStatusStyle = { bg: '#FFF3E0', text: '#E65100', label: 'Unknown' };
 
 export function FoodListings() {
+  const [activityByYear, setActivityByYear] = useState<TrendByYear | null>(null);
+  const [trendError, setTrendError] = useState(false);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const response = await authFetch(`${API_BASE_URL}/api/user-activity`);
+        if (!response.ok) throw new Error('Unable to load monthly food sharing trend.');
+        const data = await response.json();
+        if (active) { setActivityByYear(data.monthlyActivityByYear || {}); setTrendError(false); }
+      } catch (error) { if (active) setTrendError(true); console.error('Food sharing trend refresh failed', error); }
+    };
+    void refresh();
+    const cleanup = subscribeMonitoring(['food_listings','claims'], refresh);
+    return () => { active = false; cleanup(); };
+  }, []);
   const [listings, setListings] = useState<any[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
@@ -240,6 +257,8 @@ export function FoodListings() {
         </div>
       )}
 
+      {activityByYear && <MonthlyActivityChart activityByYear={activityByYear} mode="food" />}
+      {trendError && <p className="text-sm text-red-600">Unable to refresh monthly food sharing trend.</p>}
       {/* Filters */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
         <div className="flex flex-col lg:flex-row gap-4">
