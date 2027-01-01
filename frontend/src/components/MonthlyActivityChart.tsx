@@ -53,7 +53,7 @@ export function MonthlyActivityChart({ activityByYear, mode, loading = false, er
             )}
           </div>
         </div>
-        <div className="h-[180px]">
+        <div className="h-[240px]">
         {loading ? (
           <div role="status" aria-label="Loading monthly activity" className="h-full animate-pulse rounded-lg bg-gray-100" />
         ) : error && !Object.keys(activityByYear).length ? (

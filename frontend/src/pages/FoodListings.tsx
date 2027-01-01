@@ -309,15 +309,15 @@ export function FoodListings() {
           <table className="w-full">
             <thead className="bg-[#F9FBF9]">
               <tr>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Event Name</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Provider</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Food Type</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Total Pax</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Remaining Pax</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Status</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Pickup Location</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Pickup Start</th>
-                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Actions</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Event Name</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Provider</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Food Type</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Total Pax</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Remaining Pax</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Status</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Pickup Location</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Pickup Start</th>
+                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -347,14 +347,14 @@ export function FoodListings() {
                   const formattedDateTime = formatDateTime(listing.created_at)
                   return (
                     <tr key={listing.id} className="border-b border-gray-100 hover:bg-[#F9FBF9] transition-colors cursor-pointer" onClick={() => navigate(`/food-listings/${listing.id}`)}>
-                      <td className="py-3 px-4">
+                      <td className="py-4 px-6">
                         <p className="text-sm font-medium text-[#212121]">{listing.event_name}</p>
                       </td>
-                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.users?.name || 'Anonymous'}</td>
-                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.food_type}</td>
-                      <td className="py-3 px-4 text-sm text-[#212121] font-medium">{listing.pax_total}</td>
-                      <td className="py-3 px-4 text-sm text-[#212121]">{listing.pax_remaining}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.users?.name || 'Anonymous'}</td>
+                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.food_type}</td>
+                      <td className="py-4 px-6 text-sm text-[#212121] font-medium">{listing.pax_total}</td>
+                      <td className="py-4 px-6 text-sm text-[#212121]">{listing.pax_remaining}</td>
+                      <td className="py-4 px-6">
                         <span
                           className="px-3 py-1 rounded-full text-xs font-medium inline-block"
                           style={{ backgroundColor: status.bg, color: status.text }}
@@ -362,9 +362,9 @@ export function FoodListings() {
                           {status.label}
                         </span>
                       </td>
-                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.pickup_location}</td>
-                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{formattedDateTime}</td>
-                      <td className="py-3 px-4">
+                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.pickup_location}</td>
+                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{formattedDateTime}</td>
+                      <td className="py-4 px-6">
                         <div className="flex items-center gap-2">
                           {listing.status === 'suspended' ? (
                             <button
