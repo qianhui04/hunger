@@ -1,3 +1,4 @@
+import { subscribeMonitoring } from '../lib/subscribeMonitoring';
 import Pagination from '../components/Pagination';
 import { useRecordPage } from '../lib/useRecordPage';
 import React, { useState, useMemo, useEffect } from 'react';
@@ -463,6 +464,7 @@ export default function AdminApproval() {
         };
 
         fetchApplications();
+        return subscribeMonitoring(['admin_profiles'], fetchApplications);
     }, []);
 
     // Client Side Filter Utility Component

@@ -212,8 +212,8 @@ export function AbuseSafety() {
         return () => cancelAnimationFrame(frame);
     }, [queueLoaded, restored]);
     const currentTicket = useMemo(() => {
-        return queuePage.items.find(t => t.id === selectedTicketId) || queuePage.items[0];
-    }, [queuePage.items, selectedTicketId]);
+        return processedQueue.find(t => t.id === selectedTicketId) || queuePage.items[0];
+    }, [processedQueue, queuePage.items, selectedTicketId]);
     const evidencePage = useRecordPage(currentTicket?.abuse_reports || [], 1, currentTicket?.id ?? '');
 
     const getBehaviorTagStyles = (tag: string) => {
@@ -227,9 +227,8 @@ export function AbuseSafety() {
     };
 
 
-    const fetchTickets = async () => {
-        setIsTicketsLoading(true);
-        setErrorMessage(null);
+    const fetchTickets = async (background = false) => {
+        if (!background) { setIsTicketsLoading(true); setErrorMessage(null); }
 
         try {
             const response = await authFetch(`${apiBaseUrl}/api/tickets`);
@@ -246,14 +245,14 @@ export function AbuseSafety() {
             setQueueLoaded(true);
             return true;
         } catch (error) {
-            setErrorMessage(
+            if (!background) setErrorMessage(
                 error instanceof Error
                     ? error.message
                     : 'Unable to retrieve abuse reports. Please try again.'
             );
             return false;
         } finally {
-            setIsTicketsLoading(false);
+            if (!background) setIsTicketsLoading(false);
         }
     };
 
@@ -466,9 +465,8 @@ export function AbuseSafety() {
     };
 
 
-    const handleTicketStatistics = async () => {
-        setIsStatisticsLoading(true);
-        setErrorMessage(null);
+    const handleTicketStatistics = async (background = false) => {
+        if (!background) { setIsStatisticsLoading(true); setErrorMessage(null); }
 
         try {
             const response = await authFetch(`${apiBaseUrl}/api/tickets/statistics`);
@@ -482,13 +480,13 @@ export function AbuseSafety() {
 
             setTicketStatistics(result);
         } catch (error) {
-            setErrorMessage(
+            if (!background) setErrorMessage(
                 error instanceof Error
                     ? error.message
                     : 'Unable to retrieve abuse report statistics. Please try again.'
             );
         } finally {
-            setIsStatisticsLoading(false);
+            if (!background) setIsStatisticsLoading(false);
         }
     };
 
@@ -542,6 +540,21 @@ export function AbuseSafety() {
         fetchTickets();
         handleTicketStatistics();
     }, []);
+
+    useEffect(() => {
+        if (analyzingTicketId || isResolvingTicket) return;
+        let running = false;
+        let stopped = false;
+        const refresh = async () => {
+            if (stopped || running || document.visibilityState !== 'visible') return;
+            running = true;
+            try { await Promise.all([fetchTickets(true), handleTicketStatistics(true)]); }
+            finally { running = false; }
+        };
+        const timer = window.setInterval(refresh, 5000);
+        window.addEventListener('focus', refresh);
+        return () => { stopped = true; window.clearInterval(timer); window.removeEventListener('focus', refresh); };
+    }, [analyzingTicketId, isResolvingTicket]);
 
     useEffect(() => {
         const fetchAIConfig = async () => {
