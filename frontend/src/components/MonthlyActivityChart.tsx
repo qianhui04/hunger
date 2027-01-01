@@ -4,7 +4,7 @@ import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContaine
 
 export type TrendRow = { month: string; foodListed: number; foodClaimed: number; activeProviders: number; activeReceivers: number };
 export type TrendByYear = Record<string, TrendRow[]>;
-export function MonthlyActivityChart({ activityByYear, mode }: { activityByYear: TrendByYear; mode: 'users' | 'food' }) {
+export function MonthlyActivityChart({ activityByYear, mode, loading = false, error = false }: { activityByYear: TrendByYear; mode: 'users' | 'food'; loading?: boolean; error?: boolean }) {
   const currentYear = String(new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear());
   const [selectedYear, setSelectedYear] = useState(currentYear);
   const [yearPickerOpen, setYearPickerOpen] = useState(false);
@@ -28,8 +28,8 @@ export function MonthlyActivityChart({ activityByYear, mode }: { activityByYear:
   const displayedYear = years.includes(selectedYear) ? selectedYear : currentYear;
   const rows = activityByYear[displayedYear] ?? ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'].map(month => ({month,foodListed:0,foodClaimed:0,activeProviders:0,activeReceivers:0}));
   return (
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+      <div className="bg-white rounded-xl p-4 shadow-sm border border-gray-100">
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-2">
           <h2 className="text-lg font-semibold text-[#212121]">{mode === 'users' ? 'Monthly User Activity Trend' : 'Monthly Food Sharing Trend'}</h2>
           <div className="relative" ref={yearPickerRef}>
             <button type="button" onClick={() => setYearPickerOpen(open => !open)}
@@ -53,7 +53,15 @@ export function MonthlyActivityChart({ activityByYear, mode }: { activityByYear:
             )}
           </div>
         </div>
-        <ResponsiveContainer width="100%" height={300}>
+        <div className="h-[180px]">
+        {loading ? (
+          <div role="status" aria-label="Loading monthly activity" className="h-full animate-pulse rounded-lg bg-gray-100" />
+        ) : error && !Object.keys(activityByYear).length ? (
+          <div className="flex h-full items-center justify-center text-sm text-gray-500">Unable to load monthly activity.</div>
+        ) : rows.every(row => mode === 'users' ? !row.activeProviders && !row.activeReceivers : !row.foodListed && !row.foodClaimed) ? (
+          <div className="flex h-full items-center justify-center text-sm text-gray-400">No activity recorded for this year</div>
+        ) : (
+        <ResponsiveContainer width="100%" height="100%">
           <BarChart data={rows}>
             <CartesianGrid strokeDasharray="3 3" stroke="#F1F8E9" />
             <XAxis dataKey="month" stroke="#9E9E9E" />
@@ -66,6 +74,8 @@ export function MonthlyActivityChart({ activityByYear, mode }: { activityByYear:
             <Bar dataKey={mode === "users" ? "activeReceivers" : "foodClaimed"} fill="#66BB6A" radius={[8, 8, 0, 0]} name={mode === "users" ? "Active Receivers" : "Successful Pickups"} />
           </BarChart>
         </ResponsiveContainer>
+        )}
+        </div>
       </div>
   );
 }

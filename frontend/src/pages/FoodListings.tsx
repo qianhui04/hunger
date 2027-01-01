@@ -243,7 +243,7 @@ export function FoodListings() {
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold text-[#212121]">Food Listings Monitor</h1>
@@ -257,10 +257,10 @@ export function FoodListings() {
         </div>
       )}
 
-      {activityByYear && <MonthlyActivityChart activityByYear={activityByYear} mode="food" />}
-      {trendError && <p className="text-sm text-red-600">Unable to refresh monthly food sharing trend.</p>}
+      <MonthlyActivityChart activityByYear={activityByYear ?? {}} mode="food" loading={activityByYear === null && !trendError} error={trendError} />
+      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
       {/* Filters */}
-      <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
+      <div className="p-4 border-b border-gray-200">
         <div className="flex flex-col lg:flex-row gap-4">
           {/* Search */}
           <div className="flex-1 relative">
@@ -270,7 +270,7 @@ export function FoodListings() {
               placeholder="Search by event name, food type, or location"
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
             />
           </div>
 
@@ -280,7 +280,7 @@ export function FoodListings() {
             <select
               value={selectedStatus}
               onChange={(e) => setSelectedStatus(e.target.value)}
-              className="px-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
+              className="px-4 py-2.5 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
             >
               <option value="all">All Status ({statusCounts.all})</option>
               <option value="available">Available ({statusCounts.available})</option>
@@ -292,7 +292,7 @@ export function FoodListings() {
       </div>
 
       {filteredListings.length > 0 && (
-        <div className="pt-4">
+        <div className="px-4 py-2">
           <Pagination
             currentPage={currentPage}
             totalItems={filteredListings.length}
@@ -304,20 +304,20 @@ export function FoodListings() {
       )}
 
       {/* Listings Table */}
-      <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+      <div>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead className="bg-[#F9FBF9]">
               <tr>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Event Name</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Provider</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Food Type</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Total Pax</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Remaining Pax</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Status</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Pickup Location</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Pickup Start</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Actions</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Event Name</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Provider</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Food Type</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Total Pax</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Remaining Pax</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Status</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Pickup Location</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Pickup Start</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Actions</th>
               </tr>
             </thead>
             <tbody>
@@ -347,14 +347,14 @@ export function FoodListings() {
                   const formattedDateTime = formatDateTime(listing.created_at)
                   return (
                     <tr key={listing.id} className="border-b border-gray-100 hover:bg-[#F9FBF9] transition-colors cursor-pointer" onClick={() => navigate(`/food-listings/${listing.id}`)}>
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-4">
                         <p className="text-sm font-medium text-[#212121]">{listing.event_name}</p>
                       </td>
-                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.users?.name || 'Anonymous'}</td>
-                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.food_type}</td>
-                      <td className="py-4 px-6 text-sm text-[#212121] font-medium">{listing.pax_total}</td>
-                      <td className="py-4 px-6 text-sm text-[#212121]">{listing.pax_remaining}</td>
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.users?.name || 'Anonymous'}</td>
+                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.food_type}</td>
+                      <td className="py-3 px-4 text-sm text-[#212121] font-medium">{listing.pax_total}</td>
+                      <td className="py-3 px-4 text-sm text-[#212121]">{listing.pax_remaining}</td>
+                      <td className="py-3 px-4">
                         <span
                           className="px-3 py-1 rounded-full text-xs font-medium inline-block"
                           style={{ backgroundColor: status.bg, color: status.text }}
@@ -362,9 +362,9 @@ export function FoodListings() {
                           {status.label}
                         </span>
                       </td>
-                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{listing.pickup_location}</td>
-                      <td className="py-4 px-6 text-sm text-[#9E9E9E]">{formattedDateTime}</td>
-                      <td className="py-4 px-6">
+                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{listing.pickup_location}</td>
+                      <td className="py-3 px-4 text-sm text-[#9E9E9E]">{formattedDateTime}</td>
+                      <td className="py-3 px-4">
                         <div className="flex items-center gap-2">
                           {listing.status === 'suspended' ? (
                             <button
@@ -411,6 +411,7 @@ export function FoodListings() {
             </tbody>
           </table>
         </div>
+      </div>
       </div>
     </div>
   );

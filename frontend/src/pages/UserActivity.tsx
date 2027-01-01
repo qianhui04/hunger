@@ -234,7 +234,7 @@ export function UserActivity() {
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4">
       {/* Header */}
       <div>
         <h1 className="text-2xl font-semibold text-[#212121]">User Activity Monitor</h1>
@@ -292,7 +292,7 @@ export function UserActivity() {
         </div>
       </div>
 
-      <MonthlyActivityChart activityByYear={activityByYear} mode="users" />
+      <MonthlyActivityChart activityByYear={activityByYear} mode="users" loading={loading && !Object.keys(activityByYear).length} error={!!error} />
 
       {/* User Rankings */}
       <div className="bg-white rounded-xl shadow-sm border border-gray-100">
@@ -321,7 +321,7 @@ export function UserActivity() {
         </div>
 
         {/* Search */}
-        <div className="p-6 border-b border-gray-200">
+        <div className="p-4 border-b border-gray-200">
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9E9E9E]" size={20} />
             <input
@@ -329,14 +329,14 @@ export function UserActivity() {
               placeholder="Search users by name or email..."
               value={searchTerm}
               onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full pl-10 pr-4 py-3 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
+              className="w-full pl-10 pr-4 py-2.5 border border-gray-200 rounded-lg bg-[#F5FAF5] focus:outline-none focus:ring-2 focus:ring-[#2E7D32] focus:border-transparent"
             />
           </div>
         </div>
 
         {/* Pagination - Above Users Table */}
         {filteredUsers.length > 0 && (
-          <div className="px-6 pt-4">
+          <div className="px-4 py-2">
             <Pagination
               currentPage={currentPage}
               totalItems={filteredUsers.length}
@@ -355,19 +355,19 @@ export function UserActivity() {
           <table className="w-full">
             <thead className="bg-[#F9FBF9]">
               <tr>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Rank</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">User</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Role</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Food Shared</th>
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Food Claimed</th>
-                {/* <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Points</th> */}
-                <th className="text-left py-4 px-6 text-sm font-medium text-[#9E9E9E]">Actions</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Rank</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">User</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Role</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Food Shared</th>
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Food Claimed</th>
+                {/* <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Points</th> */}
+                <th className="text-left py-3 px-4 text-sm font-medium text-[#9E9E9E]">Actions</th>
               </tr>
             </thead>
             <tbody>
               {paginatedUsers.map((user, index) => (
                 <tr key={user.id} className="border-b border-gray-100 hover:bg-[#F9FBF9] transition-colors cursor-pointer" onClick={() => navigate(`/user-activity/${user.id}`)}>
-                  <td className="py-4 px-6">
+                  <td className="py-3 px-4">
                     <div className="flex items-center">
                       {index === 0 && <Trophy className="text-[#FFD700] mr-2" size={20} />}
                       {index === 1 && <Trophy className="text-[#C0C0C0] mr-2" size={20} />}
@@ -377,7 +377,7 @@ export function UserActivity() {
                       </span>
                     </div>
                   </td>
-                  <td className="py-4 px-6">
+                  <td className="py-3 px-4">
                     <div className="flex items-center gap-3">
                       {/* <div className="w-10 h-10 rounded-full bg-[#E8F5E9] flex items-center justify-center">
                         <span className="text-[#2E7D32] font-medium">{user.avatar}</span>
@@ -388,7 +388,7 @@ export function UserActivity() {
                       </div>
                     </div>
                   </td>
-                  <td className="py-4 px-6">
+                  <td className="py-3 px-4">
                     <span className={`px-3 py-1 rounded-full text-xs font-medium ${user.app_role === 'staff'
                       ? 'bg-[#FFF3E0] text-[#F57C00]'
                       : 'bg-[#E8F5E9] text-[#2E7D32]'
@@ -396,10 +396,10 @@ export function UserActivity() {
                       {user.app_role}
                     </span>
                   </td>
-                  <td className="py-4 px-6 text-sm text-[#212121] font-medium">{user.food_shared}</td>
-                  <td className="py-4 px-6 text-sm text-[#212121] font-medium">{user.food_claimed}</td>
-                  {/* <td className="py-4 px-6 text-sm text-[#2E7D32] font-semibold">{user.points}</td> */}
-                  <td className="py-4 px-6">
+                  <td className="py-3 px-4 text-sm text-[#212121] font-medium">{user.food_shared}</td>
+                  <td className="py-3 px-4 text-sm text-[#212121] font-medium">{user.food_claimed}</td>
+                  {/* <td className="py-3 px-4 text-sm text-[#2E7D32] font-semibold">{user.points}</td> */}
+                  <td className="py-3 px-4">
                     <button
                       onClick={(e) => {
                         e.stopPropagation();
