@@ -30,6 +30,7 @@ interface UserActivityResponse {
 
   users: UserActivityRecord[];
 
+  monthlyActivityByYear?: Record<string, NonNullable<UserActivityResponse['monthlyActivity']>>;
   monthlyActivity?: {
     month: string;
     foodListed: number;
@@ -52,6 +53,10 @@ export function UserActivity() {
       totalRestrictedUsers: 0
     });
   const [activityData, setActivityData] = useState<UserActivityResponse['monthlyActivity']>([]);
+  const currentYear = String(new Date(Date.now() + 8 * 60 * 60 * 1000).getUTCFullYear());
+  const [selectedYear, setSelectedYear] = useState(currentYear);
+  const [activityByYear, setActivityByYear] = useState<NonNullable<UserActivityResponse['monthlyActivityByYear']>>({});
+  const years = Array.from(new Set([currentYear, ...Object.keys(activityByYear)])).sort((a,b) => Number(b)-Number(a));
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
   const navigate = useNavigate();
@@ -84,6 +89,7 @@ export function UserActivity() {
       );
 
       setActivityData(data.monthlyActivity || []);
+      setActivityByYear(data.monthlyActivityByYear || {});
 
     } catch (err) {
       console.error('Frontend Sync Fetch Error:', err);
@@ -293,9 +299,14 @@ export function UserActivity() {
 
       {/* Activity Trend Chart */}
       <div className="bg-white rounded-xl p-6 shadow-sm border border-gray-100">
-        <h2 className="text-lg font-semibold text-[#212121] mb-4">Monthly User Activity Trend</h2>
+        <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+          <h2 className="text-lg font-semibold text-[#212121]">Monthly User Activity Trend</h2>
+          <select aria-label="Activity year" value={selectedYear} onChange={e => setSelectedYear(e.target.value)} className="rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-sm text-gray-700">
+            {years.map(year => <option key={year} value={year}>{year}</option>)}
+          </select>
+        </div>
         <ResponsiveContainer width="100%" height={300}>
-          <BarChart data={activityData}>
+          <BarChart data={activityByYear[selectedYear] ?? (selectedYear === currentYear ? activityData : [])}>
             <CartesianGrid strokeDasharray="3 3" stroke="#F1F8E9" />
             <XAxis dataKey="month" stroke="#9E9E9E" />
             <YAxis stroke="#9E9E9E" />

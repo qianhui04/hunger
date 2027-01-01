@@ -41,39 +41,26 @@ exports.getUserActivity = async (req, res) => {
             'Sep', 'Oct', 'Nov', 'Dec'
         ];
 
-        const currentYear = new Date().getFullYear();
-        const monthlyActivity = [];
-
-        months.forEach((month, monthIndex) => {
-            const foodListed = new Set();
-            const foodClaimed = new Set();
-
-            listings.forEach(listing => {
-                const date = new Date(listing.created_at);
-                if (date.getFullYear() === currentYear && date.getMonth() === monthIndex) {
-                    foodListed.add(listing.id);
-                }
-            });
-
-            claims.forEach(claim => {
-
-                if (claim.checkin_at == null) {
-                    return;
-                }
-
-                const date = new Date(claim.checkin_at);
-
-                if (date.getFullYear() === currentYear && date.getMonth() === monthIndex) {
-                    foodClaimed.add(claim.id);
-                }
-            });
-
-            monthlyActivity.push({
-                month,
-                foodListed: foodListed.size,
-                foodClaimed: foodClaimed.size
-            });
-        });
+        const yearMonth = value => {
+            if (!value) return null;
+            const date = new Date(value);
+            if (!Number.isFinite(date.getTime())) return null;
+            const malaysia = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+            return [malaysia.getUTCFullYear(), malaysia.getUTCMonth()];
+        };
+        const currentYear = yearMonth(new Date())[0];
+        const byYear = {};
+        const ensureYear = year => byYear[year] ||= months.map(month => ({month, foodListed: 0, foodClaimed: 0}));
+        ensureYear(currentYear);
+        for (const listing of listings) {
+            const date = yearMonth(listing.created_at);
+            if (date) ensureYear(date[0])[date[1]].foodListed++;
+        }
+        for (const claim of claims) {
+            const date = yearMonth(claim.checkin_at);
+            if (date) ensureYear(date[0])[date[1]].foodClaimed++;
+        }
+        const monthlyActivity = byYear[currentYear];
 
         return res.status(200).json({
             stats: {
@@ -84,7 +71,8 @@ exports.getUserActivity = async (req, res) => {
                 totalRestrictedUsers: users.filter((user) => user.is_restricted === true).length
             },
             users: userRecords,
-            monthlyActivity
+            monthlyActivity,
+            monthlyActivityByYear: byYear
         });
     } catch (error) {
         console.error(
