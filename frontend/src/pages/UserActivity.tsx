@@ -326,12 +326,12 @@ export function UserActivity() {
               <span>{selectedYear}</span>
             </button>
             {yearPickerOpen && (
-              <div className="absolute right-0 top-full mt-2 z-50 w-48 rounded-xl border border-gray-200 bg-white p-3 shadow-lg">
-                <div className="grid grid-cols-2 gap-1 max-h-60 overflow-y-auto">
+              <div className="absolute right-0 top-full mt-2 z-50 w-[200px] rounded-xl border border-gray-200 bg-white p-2 shadow-lg">
+                <div className="grid grid-cols-3 gap-1 max-h-[116px] overflow-y-auto">
                   {years.map(year => (
                     <button key={year} type="button" aria-pressed={year === selectedYear}
                       onClick={() => { setSelectedYear(year); setYearPickerOpen(false); }}
-                      className={`rounded-md px-3 py-2 text-sm font-medium transition-colors ${year === selectedYear ? 'bg-[#2E7D32] text-white' : 'text-gray-700 hover:bg-green-50 hover:text-[#2E7D32]'}`}>
+                      className={`rounded-md px-2 py-2 text-sm font-medium transition-colors ${year === selectedYear ? 'bg-[#2E7D32] text-white' : 'text-gray-700 hover:bg-green-50 hover:text-[#2E7D32]'}`}>
                       {year}
                     </button>
                   ))}
